@@ -1,0 +1,18 @@
+{
+  "name": "hankookilbo-interactives-polish",
+  "version": "2.0.0",
+  "description": "다른 AI나 도구로 이미 만든 웹페이지(HTML, 빌드된 React·Vue)를 한국일보 인터랙티브 규약에 맞게 고쳐 홈페이지에 올릴 zip 까지 만듭니다. 질문 다섯 가지(제목·요약글·게시일·바이라인·공유 이미지)에만 답하면 원본은 그대로 두고 헤더·바이라인·공유·추천 기사를 붙이고, 원본과 대조하고, localhost:3000 에서 보며 고칩니다. Node.js 와 설치된 Chrome·Edge 만 씁니다. 개발 지식이 없어도 됩니다.",
+  "author": {
+    "name": "한국일보"
+  },
+  "keywords": [
+    "한국일보",
+    "인터랙티브",
+    "HTML 변환",
+    "마무리",
+    "공유 이미지"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/hkilbo/claude-plugins/tree/main/plugins/hankookilbo-interactives-polish",
+  "repository": "https://github.com/hkilbo/claude-plugins"
+}

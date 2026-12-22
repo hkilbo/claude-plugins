@@ -1,0 +1,308 @@
+<style id="hk-keep-css">
+:root{--gnb-h:64px;--screen-h:calc(100dvh - var(--gnb-h));--font-base:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,sans-serif;--font-serif:'NanumMyeongjo',serif}
+@media (min-width:1280px){:root{--gnb-h:76px}}
+html body{padding-top:var(--gnb-h) !important;isolation:isolate}
+html body > :is(interactive-header,interactive-recommend){position:absolute}
+html[data-hk-below="body"] body{position:relative}
+html[data-hk-below] body > #hk-common-byline{position:absolute}
+.hk-keep-stage{position:relative;height:var(--screen-h);overflow:hidden;transform:translateZ(0);flex-flow:inherit;grid:inherit;place-content:inherit;place-items:inherit;gap:inherit}
+html:has(.hk-keep-stage){height:auto !important;overflow:hidden auto !important}
+html:not([data-hk-measure]) body:has(> .hk-keep-stage){position:static !important;height:auto !important;min-height:0 !important;overflow:visible !important;display:block !important}
+#hk-common-byline,#hk-common-byline :not(svg,svg *){all:revert}
+#hk-common-byline{box-sizing:border-box;position:static;display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;margin:0;padding:120px 20px;text-align:center;font:500 14px/1.5 'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,sans-serif;--hk-text:#111;color:color-mix(in srgb,var(--hk-text) 60%,transparent)}
+html[data-theme="dark"] #hk-common-byline{--hk-text:#fff}
+#hk-common-byline > :not(svg){max-width:min(360px,calc(100vw - 20px));margin:0;padding:0}
+#hk-common-byline .title{font-size:28px;font-weight:900;line-height:1.18;letter-spacing:-0.058em;color:var(--hk-text);word-break:keep-all;text-wrap:balance}
+#hk-common-byline .post-date{margin-top:-12px;font-size:12px}
+#hk-common-byline dl{display:flex;flex-wrap:wrap;justify-content:center;gap:0 10px}
+#hk-common-byline dl + dl{margin-top:-12px}
+#hk-common-byline dt,#hk-common-byline dd,#hk-common-byline li{margin:0;padding:0}
+#hk-common-byline dt{font-weight:700;color:color-mix(in srgb,var(--hk-text) 80%,transparent)}
+#hk-common-byline .share-tools{display:flex;justify-content:center;gap:6px;list-style:none}
+#hk-common-byline .share-tools button{display:block;width:40px;height:40px;padding:0;border:0;background:none;color:var(--hk-text);cursor:pointer}
+#hk-common-byline .share-tools svg{display:block;width:40px;height:40px}
+#hk-common-byline .copy{line-height:1.72;text-wrap:balance}
+html[data-credits="end"] #hk-common-byline{padding-top:32px}
+</style>
+
+<footer id="hk-common-byline" class="byline">
+  <div class="title">인터랙티브 제목</div>
+  <p class="post-date">Posted by 2026. 01. 01</p>
+  <dl><dt>취재</dt><dd>OOO 기자</dd></dl>
+  <ul class="share-tools">
+      <li><button type="button" data-share="fb" title="페이스북으로 공유" aria-label="페이스북으로 공유"><svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path fill="currentColor" d="M25.429 21.3868L26.078 17.1588H22.025V14.4218C21.9968 14.1064 22.0399 13.7886 22.151 13.4921C22.2622 13.1956 22.4386 12.9278 22.6673 12.7087C22.8959 12.4896 23.1709 12.3247 23.4719 12.2262C23.7728 12.1277 24.0921 12.0982 24.406 12.1398H26.248V8.54379C25.1665 8.36919 24.0735 8.27394 22.978 8.25879C19.639 8.25879 17.459 10.2818 17.459 13.9438V17.1588H13.748V21.3828H17.459V31.5978H22.025V21.3868H25.429Z"/></svg></button></li>
+      <li><button type="button" data-share="twt" title="X로 공유" aria-label="X로 공유"><svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.318 11.0049H15.25L27.706 29.5799H24.771L12.318 11.0049ZM27.5 9.41895L21.439 16.4659L16.735 9.41895H8.774L16.933 21.6419L8.75 31.1659H11.463L18.12 23.4189L23.289 31.1639H31.25L22.601 18.2079L30.156 9.41895H27.5Z"/></svg></button></li>
+      <li><button type="button" data-share="url" title="URL 복사" aria-label="URL 복사"><svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path fill="currentColor" d="M28.4083 11.592C27.9039 11.0873 27.305 10.6869 26.6457 10.4138C25.9865 10.1406 25.2799 10 24.5663 10C23.8528 10 23.1462 10.1406 22.487 10.4138C21.8277 10.6869 21.2288 11.0873 20.7243 11.592H20.7183L19.0433 13.269C18.9823 13.33 18.9283 13.391 18.8683 13.453C18.7084 13.6285 18.5601 13.8142 18.4243 14.009L18.3773 14.079C18.3623 14.102 18.3473 14.123 18.3323 14.144C19.3735 13.9129 20.456 13.9473 21.4803 14.244L22.4283 13.295C22.9977 12.7406 23.7625 12.4329 24.5571 12.4384C25.3517 12.444 26.1121 12.7624 26.6736 13.3247C27.2351 13.887 27.5525 14.6478 27.5569 15.4425C27.5613 16.2371 27.2525 17.0015 26.6973 17.57L24.1243 20.144L23.3953 20.874C22.9851 21.283 22.4658 21.5654 21.8995 21.6874C21.3331 21.8094 20.7436 21.7659 20.2013 21.562C20.1573 21.546 20.1133 21.529 20.0713 21.509L20.0413 21.496C19.9969 21.4777 19.9535 21.457 19.9113 21.434C19.8677 21.4165 19.8253 21.3961 19.7843 21.373L19.7583 21.36C19.724 21.3411 19.6906 21.3204 19.6583 21.298C19.6457 21.2918 19.6336 21.2844 19.6223 21.276C19.5922 21.2577 19.5631 21.2377 19.5353 21.216L19.4933 21.187L19.3783 21.103L19.3673 21.094C19.3253 21.061 19.2833 21.026 19.2433 20.994C19.2033 20.962 19.1623 20.919 19.1233 20.879C19.0843 20.839 19.0453 20.799 19.0083 20.759C18.9713 20.719 18.9373 20.678 18.9083 20.635L18.8993 20.624C18.869 20.5875 18.8409 20.549 18.8153 20.509C18.8053 20.495 18.7963 20.481 18.7863 20.467C18.7763 20.453 18.7453 20.41 18.7263 20.38C18.7183 20.3684 18.711 20.3564 18.7043 20.344C18.682 20.3117 18.6613 20.2784 18.6423 20.244C18.6423 20.234 18.6313 20.224 18.6263 20.214C18.6022 20.1744 18.5805 20.1333 18.5613 20.091C18.5384 20.0488 18.5177 20.0054 18.4993 19.961C18.4993 19.952 18.4903 19.941 18.4863 19.931C18.4693 19.894 18.4543 19.855 18.4403 19.817L16.6523 21.594C16.6743 21.63 16.6913 21.666 16.7143 21.701L16.7563 21.766C16.7703 21.787 16.7853 21.808 16.8013 21.83C16.8503 21.902 16.9013 21.971 16.9553 22.04C16.9843 22.077 17.0123 22.113 17.0423 22.155L17.0633 22.18C17.0873 22.21 17.1127 22.2397 17.1393 22.269C17.2283 22.375 17.3243 22.477 17.4233 22.575C17.5223 22.673 17.6233 22.769 17.7293 22.86L17.8183 22.936L17.8433 22.957L17.9583 23.044C18.0263 23.097 18.0963 23.144 18.1673 23.198L18.2313 23.243L18.2963 23.285C18.4485 23.3859 18.6061 23.4784 18.7683 23.562L18.8883 23.623C18.9693 23.662 19.0533 23.7 19.1363 23.738L19.2613 23.79C20.0696 24.1106 20.9431 24.2325 21.8082 24.1455C22.6734 24.0585 23.5051 23.7651 24.2333 23.29L24.3003 23.246L24.3693 23.198C24.5641 23.0623 24.7499 22.9139 24.9253 22.754C24.9873 22.697 25.0493 22.639 25.1083 22.578L28.4083 19.278C29.4271 18.2583 29.9994 16.8759 29.9994 15.4345C29.9994 13.9931 29.4271 12.6107 28.4083 11.591"/><path fill="currentColor" d="M11.5911 28.4081C12.0956 28.9128 12.6945 29.3131 13.3538 29.5863C14.013 29.8595 14.7196 30.0001 15.4331 30.0001C16.1467 30.0001 16.8533 29.8595 17.5125 29.5863C18.1718 29.3131 18.7707 28.9128 19.2752 28.4081H19.2812L20.9601 26.7291C21.0211 26.6681 21.0752 26.6071 21.1352 26.5451C21.2948 26.3693 21.443 26.1836 21.5791 25.9891L21.6261 25.9191C21.6411 25.8961 21.6561 25.8751 21.6712 25.8541C20.63 26.0851 19.5475 26.0508 18.5231 25.7541L17.5751 26.7031C17.0058 27.2574 16.241 27.5652 15.4464 27.5596C14.6518 27.5541 13.8914 27.2357 13.3299 26.6734C12.7684 26.1111 12.451 25.3502 12.4466 24.5556C12.4421 23.761 12.751 22.9966 13.3061 22.4281L15.8761 19.8591L16.6051 19.1291C17.0154 18.72 17.5347 18.4376 18.101 18.3156C18.6674 18.1937 19.2569 18.2372 19.7991 18.4411C19.8431 18.4571 19.8871 18.4741 19.9291 18.4941L19.9591 18.5071C20.0036 18.5254 20.047 18.5461 20.0891 18.5691C20.1328 18.5866 20.1752 18.607 20.2161 18.6301L20.2421 18.6431C20.2765 18.662 20.3099 18.6827 20.3421 18.7051C20.3548 18.7113 20.3669 18.7186 20.3782 18.7271C20.4083 18.7453 20.4373 18.7654 20.4651 18.7871L20.5071 18.8161L20.6222 18.9001L20.6331 18.9091C20.6751 18.9421 20.7171 18.9771 20.7571 19.0091C20.7971 19.0411 20.8381 19.0841 20.8771 19.1241C20.9161 19.1641 20.9551 19.2041 20.9921 19.2441C21.0291 19.2841 21.0631 19.3251 21.0921 19.3681L21.1012 19.3791C21.1315 19.4156 21.1596 19.454 21.1852 19.4941C21.1952 19.5081 21.2051 19.5221 21.2141 19.5361C21.2231 19.5501 21.2552 19.5931 21.2742 19.6231C21.2822 19.6346 21.2895 19.6466 21.2962 19.6591C21.3185 19.6913 21.3392 19.7247 21.3582 19.7591C21.3582 19.7691 21.3691 19.7791 21.3741 19.7891C21.3983 19.8287 21.42 19.8698 21.4391 19.9121C21.4621 19.9543 21.4828 19.9976 21.5011 20.0421C21.5011 20.0511 21.5101 20.0621 21.5141 20.0721C21.5311 20.1091 21.5462 20.1481 21.5602 20.1861L23.3431 18.4021C23.3211 18.3661 23.3042 18.3301 23.2812 18.2951L23.2392 18.2301C23.2252 18.2091 23.2101 18.1881 23.1941 18.1661C23.1451 18.0941 23.0941 18.0251 23.0401 17.9561C23.0111 17.9191 22.9831 17.8831 22.9531 17.8411L22.9321 17.8161C22.9081 17.7861 22.8828 17.7564 22.8561 17.7271C22.7671 17.6211 22.6711 17.5191 22.5721 17.4211C22.4731 17.3231 22.3721 17.2271 22.2661 17.1361L22.1772 17.0601L22.1521 17.0391L22.0371 16.9521C21.9691 16.8991 21.8991 16.8521 21.8281 16.7981L21.7641 16.7531L21.6992 16.7111C21.5467 16.6101 21.3888 16.5176 21.2262 16.4341L21.1061 16.3731C21.0251 16.3341 20.9412 16.2961 20.8582 16.2581L20.7332 16.2061C19.9249 15.8854 19.0514 15.7635 18.1863 15.8505C17.3211 15.9375 16.4894 16.2309 15.7612 16.7061L15.6941 16.7501L15.6251 16.7981C15.4303 16.9338 15.2446 17.0821 15.0691 17.2421C15.0071 17.2991 14.9452 17.3571 14.8852 17.4181L11.5851 20.7181C10.5664 21.7377 9.99414 23.1202 9.99414 24.5616C9.99414 26.0029 10.5664 27.3854 11.5851 28.4051"/></svg></button></li>
+    </ul>
+  <p class="copy">세상을 보는 균형, 한국일보<br />Copyright © The Hankook-Ilbo All rights reserved</p>
+</footer>
+
+<script id="hk-keep-js">
+(function () {
+  const [root, body, byline] = [document.documentElement, document.body, document.getElementById("hk-common-byline")];
+  const CHECK_MS = 200;
+  const isFlexible = (style) => /flex|grid/.test(style.display);
+
+  // 한 화면에 가둔 원본(stage)은 body 의 정렬을 물려받는다. 원본의 요소들이 body 의 자식에서 이 상자의 자식이 되기 때문이다.
+  // 칸 나누기·간격은 CSS 가 물려주고, 공통 규칙이 덮은 display 만 여기서 읽는다 (휴대폰에서만 다른 원본도 있어 폭이 바뀌면 다시)
+  const stage = document.querySelector("body > .hk-keep-stage");
+  function inheritDisplay() {
+    root.setAttribute("data-hk-measure", "");
+    const style = getComputedStyle(body);
+    const display = isFlexible(style) ? style.display : "";
+    root.removeAttribute("data-hk-measure");
+    stage.style.display = display;
+  }
+  if (stage) {
+    inheritDisplay();
+    window.addEventListener("resize", inheritDisplay);
+  }
+
+  // body 가 flex·grid 면 바이라인이 본문 옆에 서거나 본문 배치를 바꾼다. 흐름에서 빼서 본문이 끝나는 자리에 화면 폭으로 둔다
+  const isBeside = () => byline.parentElement === body && isFlexible(getComputedStyle(body));
+  const keyOf = () => [isBeside(), body.scrollHeight, root.clientWidth].join();
+  let last = "";
+  function place() {
+    byline.style.cssText = "";
+    delete root.dataset.hkBelow;
+    if (isBeside()) {
+      const isBodyScroller = getComputedStyle(root).overflowY !== "visible" && /auto|scroll/.test(getComputedStyle(body).overflowY);
+      const scroller = isBodyScroller ? body : document.scrollingElement || root;
+      const y = scroller.scrollTop;
+      root.dataset.hkBelow = isBodyScroller ? "body" : "page";
+      byline.style.display = "none";
+      const ends = [body.getBoundingClientRect().top - (isBodyScroller ? body.scrollTop : 0) + body.scrollHeight];
+      if (!isBodyScroller && root.scrollHeight > root.clientHeight) ends.push(root.getBoundingClientRect().top + root.scrollHeight);
+      byline.style.cssText = `top:0;left:0;width:${root.clientWidth}px`;
+      const from = byline.getBoundingClientRect();
+      byline.style.top = `${Math.max(...ends) - from.top}px`;
+      byline.style.left = `${-from.left}px`;
+      if (scroller.scrollTop !== y) scroller.scrollTo({ top: y, behavior: "instant" });
+    }
+    last = keyOf();
+  }
+  // 원본의 스크립트가 body 끝에 덧붙인 본문이 있으면 바이라인을 그 뒤로 옮긴다 (떠 있는 창·메뉴는 상관없다)
+  function stayLast() {
+    if (byline.parentElement !== body) return;
+    for (let el = byline.nextElementSibling; el; el = el.nextElementSibling)
+      if (el.offsetHeight && !/absolute|fixed/.test(getComputedStyle(el).position)) return body.append(byline);
+  }
+  const check = () => (stayLast(), keyOf() !== last && place());
+  let timer = 0;
+  const checkSoon = () => (timer ||= setTimeout(() => ((timer = 0), check()), CHECK_MS));
+  place();
+  new ResizeObserver(check).observe(body);
+  new MutationObserver(checkSoon).observe(body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden", "open"] });
+  document.addEventListener("load", checkSoon, true);
+  window.addEventListener("resize", check);
+})();
+</script>
+
+<script id="hk-common-js">
+(function () {
+  if (window.hkCommon) return;
+  const root = document.documentElement;
+  const BYLINE_SELECTOR = ".byline";
+  const TOP_PX = 8;
+  const SCROLL_DIR_PX = 24;
+  const END_PX = 2;
+  const CREDITS_RATIO = 0.4;
+  const MIN_SCROLLER_HEIGHT_RATIO = 0.8;
+  const LOADER_CLEAR_MS = 1000;
+  const LIGHT_LUMINANCE = 0.179;
+  const WHITE = [255, 255, 255];
+  const isCreditsManual = root.dataset.credits === "end";
+  const wrapper = () => document.querySelector(".body-wrapper");
+  function setCommon(attrs) {
+    for (const [key, value] of Object.entries(attrs)) {
+      if (value == null) delete root.dataset[key];
+      else if (root.dataset[key] !== value) root.dataset[key] = value;
+    }
+  }
+  const canScroll = (el) => el.scrollHeight > el.clientHeight + END_PX;
+  function endByline(scroller) {
+    const byline = [...document.querySelectorAll(BYLINE_SELECTOR)].pop();
+    if (!byline || !byline.getClientRects().length) return null;
+    const leftBelow = scroller.scrollHeight - scroller.scrollTop - byline.getBoundingClientRect().bottom;
+    return leftBelow <= scroller.clientHeight ? byline : null;
+  }
+  function pageScroller() {
+    const el = wrapper();
+    if (el && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el;
+    return document.scrollingElement || root;
+  }
+  function scrollerOf(target) {
+    const page = pageScroller();
+    if (target === document || target === page) return target === document ? document.scrollingElement || root : page;
+    if (!(target instanceof Element) || canScroll(page)) return null;
+    const rect = target.getBoundingClientRect();
+    const coversCenter =
+      rect.left <= innerWidth / 2 && rect.right >= innerWidth / 2 && rect.height >= innerHeight * MIN_SCROLLER_HEIGHT_RATIO;
+    return coversCenter ? target : null;
+  }
+  let scroller = null;
+  let last = 0;
+  function isUncovered(el) {
+    const rect = el.getBoundingClientRect();
+    const top = Math.max(rect.top, 0);
+    const bottom = Math.min(rect.bottom, innerHeight);
+    if (top >= bottom) return false;
+    return el.contains(document.elementFromPoint((rect.left + rect.right) / 2, (top + bottom) / 2));
+  }
+  function reachedCredits() {
+    const byline = endByline(scroller);
+    if (!canScroll(scroller)) return Boolean(byline) && (root.dataset.state === "credits" || isUncovered(byline));
+    const bylineTop = byline ? byline.getBoundingClientRect().top : Infinity;
+    if (bylineTop <= scroller.clientHeight * (1 - CREDITS_RATIO)) return true;
+    return scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - END_PX;
+  }
+  function update(nextScroller) {
+    if (nextScroller !== scroller) {
+      scroller = nextScroller;
+      last = scroller.scrollTop;
+    }
+    const y = scroller.scrollTop;
+    const inCredits = root.dataset.state === "credits";
+    if (isCreditsManual && inCredits) last = y;
+    else if (!isCreditsManual && reachedCredits()) setCommon({ state: "credits", gnb: "solid" });
+    else if (y <= TOP_PX) setCommon({ state: "intro", gnb: "transparent" });
+    else if (inCredits) setCommon({ state: "play", gnb: "solid" });
+    else if (root.dataset.state !== "play") setCommon({ state: "play", gnb: "hidden" });
+    else if (Math.abs(y - last) < SCROLL_DIR_PX) return;
+    else setCommon({ state: "play", gnb: y > last ? "hidden" : "solid" });
+    last = y;
+  }
+  function wireScroll() {
+    const onScroll = (event) => {
+      const target = scrollerOf(event.target);
+      if (target) update(target);
+    };
+    const refresh = () => update(scroller && scroller.isConnected ? scroller : pageScroller());
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    window.addEventListener("resize", refresh);
+    whenLoaded(() => {
+      refresh();
+      setTimeout(refresh, LOADER_CLEAR_MS);
+      const observer = new ResizeObserver(refresh);
+      const el = wrapper();
+      for (const target of [document.body, ...(el ? el.children : [])]) observer.observe(target);
+    });
+  }
+  function whenLoaded(callback) {
+    if (document.readyState === "complete") callback();
+    else window.addEventListener("load", callback, { once: true });
+  }
+  function placeByline(target) {
+    const byline = document.querySelector(BYLINE_SELECTOR);
+    if (byline && target && byline.parentElement !== target) target.append(byline);
+    return byline;
+  }
+  function hideByline() {
+    const byline = document.querySelector(BYLINE_SELECTOR);
+    if (!byline) return;
+    const holder = Object.assign(document.createElement("div"), { className: "byline-holder", hidden: true });
+    byline.before(holder);
+    holder.append(byline);
+  }
+  function showCredits(target) {
+    const holder = document.querySelector(".byline-holder");
+    if (target) placeByline(target);
+    else if (holder) holder.hidden = false;
+    setCommon({ state: "credits", gnb: "solid" });
+  }
+  function hideCredits() {
+    const holder = document.querySelector(".byline-holder");
+    if (holder) holder.hidden = true;
+    placeByline(holder);
+    const y = (scroller || pageScroller()).scrollTop;
+    setCommon(y <= TOP_PX ? { state: "intro", gnb: "transparent" } : { state: "play", gnb: "solid" });
+  }
+  function onRecommend(callback) {
+    const listener = (event) => callback(event.detail.state);
+    document.addEventListener("hk-interactive-recommend", listener);
+    return () => document.removeEventListener("hk-interactive-recommend", listener);
+  }
+  const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  function toRgba(color) {
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 1, 1);
+    return [...ctx.getImageData(0, 0, 1, 1).data];
+  }
+  function readBgColor(elements) {
+    let seen = [0, 0, 0, 0];
+    for (const el of elements) {
+      const [r, g, b, a255] = toRgba(getComputedStyle(el).backgroundColor);
+      const a = a255 / 255;
+      if (!a) continue;
+      const gap = 1 - seen[3];
+      seen = [r, g, b].map((c, i) => seen[i] + c * a * gap).concat(seen[3] + a * gap);
+      if (seen[3] >= 0.999) break;
+    }
+    return [0, 1, 2].map((i) => seen[i] + WHITE[i] * (1 - seen[3]));
+  }
+  function isLight(rgb) {
+    const [r, g, b] = rgb.map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > LIGHT_LUMINANCE;
+  }
+  function wireTheme() {
+    if (root.dataset.theme || !ctx) return;
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    const ownsThemeColor = themeColor && !themeColor.getAttribute("content");
+    const watched = new Set();
+    const elements = () => [wrapper(), document.body, root].filter(Boolean);
+    const apply = () => {
+      const color = readBgColor(elements());
+      setCommon({ theme: isLight(color) ? "light" : "dark" });
+      if (ownsThemeColor) themeColor.setAttribute("content", `rgb(${color.map(Math.round).join(",")})`);
+    };
+    const observer = new MutationObserver(apply);
+    const watch = () => {
+      apply();
+      for (const el of elements()) {
+        if (watched.has(el)) continue;
+        watched.add(el);
+        observer.observe(el, { attributes: true, attributeFilter: ["class", "style"] });
+        el.addEventListener("transitionend", (event) => event.target === el && apply());
+      }
+    };
+    watch();
+    whenLoaded(watch);
+  }
+  function removeLoader() {
+    document.body.classList.remove("loading");
+    document.body.classList.add("loaded");
+  }
+  function createPause({ onChange } = {}) {
+    const reasons = new Set();
+    return {
+      hold(reason, on) {
+        const before = reasons.size > 0;
+        if (on) reasons.add(reason);
+        else reasons.delete(reason);
+        if (before !== reasons.size > 0) onChange?.(reasons.size > 0);
+      },
+      get paused() {
+        return reasons.size > 0;
+      },
+      get reasons() {
+        return [...reasons];
+      },
+    };
+  }
+  window.hkCommon = { setCommon, placeByline, showCredits, hideCredits, onRecommend, createPause, removeLoader };
+  if (isCreditsManual) hideByline();
+  wireTheme();
+  wireScroll();
+})();
+document.addEventListener("click", (event) => {
+  const button = event.target.closest(".byline [data-share]");
+  if (!button) return;
+  const url = encodeURIComponent(location.origin + location.pathname);
+  const channel = button.dataset.share;
+  if (channel === "fb") window.open("https://www.facebook.com/sharer/sharer.php?u=" + url, "_blank");
+  else if (channel === "twt") window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(document.title) + "%20" + url, "_blank");
+  else if (navigator.clipboard?.writeText) navigator.clipboard.writeText(location.href).then(() => alert("주소가 복사되었습니다."), () => alert("복사 실패!"));
+  else alert("복사 실패!");
+});
+</script>
