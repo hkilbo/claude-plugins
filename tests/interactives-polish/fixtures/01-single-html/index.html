@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>바람섬 등대지기의 하루</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root { --ink: #14213d; --sand: #fff4e0; }
+  body { font-family: 'Noto Sans KR', sans-serif; background: linear-gradient(180deg, #fff4e0 0%, #ffd9a8 100%); color: var(--ink); line-height: 1.8; }
+  nav { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; padding: 14px 24px; background: rgba(255,255,255,.85); z-index: 10; }
+  nav a { margin-left: 16px; color: inherit; }
+  .progress { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: #e76f51; z-index: 11; }
+  .hero { height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+  .hero h1 { font-family: 'Gowun Batang', serif; font-size: clamp(32px, 6vw, 64px); }
+  .hero img { width: min(640px, 86vw); border-radius: 16px; margin-bottom: 24px; }
+  .title { font-size: 28px; margin-bottom: 16px; }
+  .chapter { max-width: 680px; margin: 0 auto; padding: 120px 24px; opacity: 0; transform: translateY(40px); transition: .8s; }
+  .chapter.on { opacity: 1; transform: none; }
+  .chapter img { width: 100%; border-radius: 12px; }
+  .quote { font-family: 'Gowun Batang', serif; font-size: 24px; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: grid; place-items: center; z-index: 20; }
+  .modal.hidden { display: none; }
+  .modal div { background: #fff; padding: 32px; max-width: 420px; }
+  button { padding: 12px 20px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; cursor: pointer; }
+  footer { padding: 40px; text-align: center; font-size: 13px; background: #14213d; color: #fff; }
+</style>
+</head>
+<body>
+<div class="progress"></div>
+<nav><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAAAoCAIAAAC6iKlyAAAEMElEQVR4nOyaSyh0YRjHn2NGcr9bKEXudyIWcr9bKbnlnoWJtY2FIixZiFhJWZDL0s7GQihLFhJKWQhRJEW+f/P2TdN8vhnO+74z58zMb3E653XOe/I/z/m/z3meMYaHh5MIFhcXOzo6iI/19fXh4WFyRwz+/v7EzczMTH9/P3GTlZUVGhq6t7dHbocAoVtbWycmJkgQhYWFl5eXZ2dn5F4onNZhNBpvb2+xJXF8fHzExsZiS/qnrq7OZDJVVFT4EB+Tk5NiVSbzw8O0pGcyMzPn5+cfHx+x6kBl4oxoKHJ3d0dyiImJ0V1QR0REDA0NIYSDg4Nt/sQV0QMDAyQNqZMLp6+v7+Dg4OLiYnR09F+ViVPolpYWkobUyUVRW1u7vb0Ni5ibm0tLS7NzJpd14AYkE7yJpEkyMjLgD93d3T+/RP06lpSURJLBLfAykmYICwszmQkJCaFfol7ohIQEkkx8fLxGhO7t7cUql56eTmpRLzQeL0lGVHlANTU1NdC3urqauBGcAovl6+uLXAEiF/7Q09ND4lAv9NPTE0nm+fmZnAjeUZYFo95ColEv9NXVFUnGCbdgIHghMXIJkoZHp3cwX8SvEAt2CJdHHx0dFRcXkxwwOdvx8fEpKSmxjKOw9/LyYr0U39/ff35+0o/BlwX0RSJBToRL6J2dHXlCY3K24+vru7a2xvbxdTs1NYXlYXp6mo34+fk1Nzfv7+87nBDJL/SFRbgkmdFBUQkV8+vrazYI0SH07OwsG397e3t4eCgrKzs9PbUzVVdXFyRGRY1cB1dEQ4ilpSX8DyQaTGsp3cE6oC+0fn9/p7/ZTlRU1Pn5eXl5uaIolsdgQ1VVFeIX5QjSALz16PHxceHFTEyIaa0PV1dXsRMXF3d4eHhzc2MwGCA9RgICAjY2NhDX1penpqaixIOFemtrSyMqE3+HhcytrOXlZRIHwnBzc9NyuLu7W1BQYDl8fX3FNjAw0DJycnLS1NQEC2ZZsMu/J79FwJchRMnPzxdlIDANa5UBRLR/CSwYiyEau6RhFP3+3KCyshJPVzvmYB9htQ4IhGWKJ64Ry2NjYw5PS0lJgUXoq/9CAiOaAb9eWFj4bbsWy93IyIiNY9gQFBTEsuDIyEjSIYrwpYP1sH8e2ghk+6lLZ2cnZsvOziY9o0haoyE33m70/YqKir494fj4GN22lZWV/0mMLj3it76+ntwCxQnJEDpS6JXgRqgvw8fxfWGnb5KcnIz41Z0FO0TRSNYJC2ZZsE4t2CGu77DAgiFxTk4OuTUuExplCujb0NBAnoGzhYZfQ9/BwUHyMJwkNKo/LAuOjo4mj0S60O3t7ZA4NzeXPBtZQqMYj/htbGwkL2YEC52YmIj49UALdogYodFVYhaM/hN5+Q5eodva2iBxXl4eebGLSqFLS0sRvw5L8l4s/AEAAP//3IwYhAAAAAZJREFUAwA2m3wpU1w1lAAAAABJRU5ErkJggg==" alt="로고" height="24"><span><a href="#c1">새벽</a><a href="#c2">한낮</a><a href="#c3">밤</a></span></nav>
+<section class="hero">
+  <img src="img/a1.jpg" alt="바람섬 등대 그림">
+  <h1>바람섬 등대지기의 하루</h1>
+  <p>가상의 섬 바람섬에서 마지막 등대지기를 만났습니다.</p>
+</section>
+<section class="chapter" id="c1"><h2 class="title">새벽, 불을 끄는 시간</h2><p>등대지기는 해가 뜨기 전에 일어나 가장 먼저 불을 끕니다. 밤새 돌던 렌즈를 천으로 닦는 일로 하루가 시작됩니다.</p></section>
+<section class="chapter" id="c2"><h2 class="title">한낮, 바람을 적는 일</h2><img src="img/a2.jpg" alt="기록장 그림"><p>한낮에는 바람의 방향과 세기를 적습니다. 기록장은 벌써 마흔두 권째입니다.</p><p><button id="open">기록장 펼쳐 보기</button></p></section>
+<section class="chapter" id="c3"><h2 class="title">밤, 다시 켜는 불</h2><p class="quote">“불빛은 누가 보고 있는지 묻지 않아요.”</p><p>자세한 이야기는 <a href="https://example.com/lighthouse">바람섬 안내</a>에서 볼 수 있습니다.</p></section>
+<div class="modal hidden"><div><h3>마흔두 번째 기록장</h3><p>북동풍, 초속 7미터. 갈매기가 낮게 날았다.</p><button id="close">닫기</button></div></div>
+<footer>© 2026 My Page. Made with AI</footer>
+<script>
+  window.addEventListener('scroll', () => {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    document.querySelector('.progress').style.width = (window.scrollY / max * 100) + '%';
+  });
+  const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && e.target.classList.add('on')), { threshold: .2 });
+  document.querySelectorAll('.chapter').forEach(c => io.observe(c));
+  document.querySelectorAll('nav a').forEach(a => a.addEventListener('click', e => {
+    e.preventDefault();
+    window.scrollTo({ top: document.querySelector(a.getAttribute('href')).offsetTop - 60, behavior: 'smooth' });
+  }));
+  const modal = document.querySelector('.modal');
+  document.getElementById('open').onclick = () => { modal.classList.remove('hidden'); document.body.style.overflow = 'hidden'; };
+  document.getElementById('close').onclick = () => { modal.classList.add('hidden'); document.body.style.overflow = ''; };
+</script>
+</body>
+</html>
