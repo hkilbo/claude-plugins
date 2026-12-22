@@ -1,0 +1,2 @@
+# Windows 의 git 이 줄바꿈을 \r\n 으로 바꾸지 않게 한다 (스크립트와 템플릿을 글자 그대로 비교한다)
+* text=auto eol=lf

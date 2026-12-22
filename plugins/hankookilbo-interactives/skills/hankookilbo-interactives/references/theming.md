@@ -13,7 +13,7 @@
 | 밝음 (`--font-col-base`는 어두운 색으로) | `light` | 검은 로고·아이콘, 흰 카드 |
 
 - 기준은 WCAG 상대 휘도 0.179다. 그보다 밝으면 `light`(검정 아이콘).
-- `.body-wrapper`·`body`·`html` 배경은 **단색만** 쓴다. 템플릿은 `body`와 `.body-wrapper`를 `--bg-base`로 칠한다. 이미지·그라데이션은 `.body-wrapper` 안의 요소에 둔다. `self_check.js`가 `--bg-base` 값과 이 세 요소의 배경 선언을 검사하고, `qa_playwright.js`가 실제 계산값을 한 번 더 본다.
+- `.body-wrapper`·`body`·`html` 배경은 **단색만** 쓴다. 템플릿은 `body`와 `.body-wrapper`를 `--bg-base`로 칠한다. 이미지·그라데이션은 `.body-wrapper` 안의 요소에 둔다. `self_check.js`가 `--bg-base` 값과 이 세 요소의 배경 선언을 검사하고, `qa_browser.js`가 실제 계산값을 한 번 더 본다.
 - 로드 직후 GNB 영역을 덮는 `position: fixed` 레이어 규칙은 `common-area.md` 「API — `<html data-*>`」.
 - 실행 중에 배경색을 바꿔도 된다(예: 챕터마다 밝기 전환). 이 세 요소의 `class`나 `style`로 바꾸면 GNB 아이콘 색이 따라간다. 배경 transition이 끝날 때도 다시 판정한다.
 - `data-theme`이나 `dark` 클래스를 직접 쓰지 않는다. `<body>`에 붙인 테마 클래스는 헤더가 읽지 않는다.
