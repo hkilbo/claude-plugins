@@ -49,6 +49,7 @@ const REQUIRED_METAS = [
 // 남아 있으면 안 되는 템플릿 자리 값 (주석은 빼고 본다)
 const PLACEHOLDERS = ["{FOLDER_NAME}", "인터랙티브 제목", "공유 시 노출되는 한 줄 설명"];
 const KEEP_MARK = 'id="hk-keep-css"';
+const POLISHED_MARK = /<style id="(?:hk-keep-css|source-reset)">/; // 마무리 스킬이 만든 페이지. 원본의 글꼴을 그대로 쓴다
 // 고치지 않는 공통 블록(<style id> / <script id>)과 그 원본이 있는 파일
 const TEMPLATE = path.join(__dirname, "..", "assets", "template", "index.html");
 const KEEP_PARTS = path.join(__dirname, "..", "assets", "keep-original", "common.html"); // 마무리 스킬에만 있다
@@ -209,20 +210,22 @@ if (!fs.existsSync(indexPath)) {
   }
   // 덧붙이기 페이지는 원본 CSS 를 두고 뒤에서 덮어쓰기도 하므로 글자만 보고 실패로 하지 않는다
   check("페이지 배경 단색 (--bg-base·html·body·.body-wrapper)", bgBad.length ? (isKeep ? "warn" : "fail") : "pass",
-    bgBad.length ? `${bgBad.join(" / ")} — ${isKeep ? "그대로 두되, 헤더 로고가 잘 보이는지 화면으로 확인하세요. 색은 project-style 의 html 배경색으로 정해집니다." : "이미지·그라데이션은 .body-wrapper 안의 요소에 두세요. 헤더 아이콘 색을 자동으로 정할 수 없습니다."}` : "");
+    bgBad.length ? `${bgBad.join(" / ")} — ${isKeep ? "그대로 두되, 헤더 로고가 잘 보이는지 화면으로 확인하세요. 로고 색은 project-style 의 --hk-page-bg 로 정해집니다." : "이미지·그라데이션은 .body-wrapper 안의 요소에 두세요. 헤더 아이콘 색을 자동으로 정할 수 없습니다."}` : "");
   const windowScroll = /document\.(addEventListener\(\s*["']scroll|scrollingElement)|window\.(scrollY|pageYOffset|scrollTo|scrollBy)\b|window\.(addEventListener\(\s*["']scroll|onscroll)|documentElement\.scrollTop|\$\(window\)\.(scroll|on\(\s*["']scroll)/.test(ownCode);
   if (!isKeep) check("스크롤은 .body-wrapper 에서 읽음", windowScroll ? "warn" : "pass",
     windowScroll ? "창(window) 스크롤 값이나 scroll 이벤트를 쓰고 있습니다. 이 템플릿은 .body-wrapper 가 스크롤 컨테이너라 동작하지 않습니다." : "");
 
-  // 5. 폰트는 CDN 만
+  // 5. 폰트 — 새로 만든 페이지는 CDN 만, 마무리 스킬로 옮긴 페이지는 원본의 글꼴 그대로
   const fontFiles = uploads.filter((f) => FONT_FILE_EXT.test(f.name));
-  check("폰트 파일 없음 (웹폰트는 CDN hk_fonts.css 만)", fontFiles.length ? "fail" : "pass",
-    fontFiles.length ? `발견: ${fontFiles.slice(0, 5).map((f) => f.name).join(", ")} — 지우고 CDN 서체(var(--font-base)/var(--font-serif))를 쓰세요.` : "");
   const fontFace = /@font-face/.test(ownCode);
-  check("@font-face 직접 선언 없음", fontFace ? "fail" : "pass", fontFace ? "CDN 2종만 씁니다. 다른 서체가 꼭 필요하면 그 글자를 이미지로 넣으세요." : "");
-
   const fontLinks = [...new Set([...scanTags(own).tags.filter((t) => t.name === "link").map((t) => t.attrs.href ?? ""), ...[...ownCode.matchAll(/@import\s+(?:url\()?\s*["']?([^"')\s;]+)/gi)].map((m) => m[1])])].filter(isTextFontUrl);
-  check("외부 글꼴 링크 없음", fontLinks.length ? "fail" : "pass", fontLinks.length ? `발견: ${fontLinks.join(", ")} — 지우고 var(--font-base)(고딕)·var(--font-serif)(명조)를 쓰세요.` : "");
+  if (POLISHED_MARK.test(html)) check("글꼴 (원본 그대로)", "pass", `글꼴 파일 ${fontFiles.length}개, 외부 글꼴 링크 ${fontLinks.length}개`);
+  else {
+    check("폰트 파일 없음 (웹폰트는 CDN hk_fonts.css 만)", fontFiles.length ? "fail" : "pass",
+      fontFiles.length ? `발견: ${fontFiles.slice(0, 5).map((f) => f.name).join(", ")} — 지우고 CDN 서체(var(--font-base)/var(--font-serif))를 쓰세요.` : "");
+    check("@font-face 직접 선언 없음", fontFace ? "fail" : "pass", fontFace ? "CDN 2종만 씁니다. 다른 서체가 꼭 필요하면 그 글자를 이미지로 넣으세요." : "");
+    check("외부 글꼴 링크 없음", fontLinks.length ? "fail" : "pass", fontLinks.length ? `발견: ${fontLinks.join(", ")} — 지우고 var(--font-base)(고딕)·var(--font-serif)(명조)를 쓰세요.` : "");
+  }
 
   // 6. 파일과 경로 — 올린 뒤에야 깨지는 것들
   const names = new Set(uploads.map((f) => f.name.normalize("NFC")));

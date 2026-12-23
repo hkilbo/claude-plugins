@@ -23,10 +23,10 @@
 
 const fs = require("fs");
 const path = require("path");
-const { scanTags, applyEdits, setAttr, findByline, decode, escapeText, escapeAttr, readText, readBrief, listFiles, isTextFontUrl, ICON_FONT, TEMPLATE, KEEP_PARTS, PLACEHOLDER_KEY } = require("./shared.js");
+const { scanTags, applyEdits, setAttr, findByline, decode, escapeText, escapeAttr, readText, readBrief, listFiles, TEMPLATE, KEEP_PARTS, PLACEHOLDER_KEY } = require("./shared.js");
 const {
   TEXT_FILE, FONT_FILE, NOT_PAGE_FILE, LIBRARY_FILE, FOREIGN_SCRIPT, listSource, makeResolver, fixRef, fixRefs, fixImports, findComposedPaths, matchesComposed, fixBuildBase,
-  fixFonts, makeVarRenamer, moveCss, moveJs, definesDollar, RESTORE_CSS, PAGE_BRIDGE, isMinified, isTemplatePage } = require("./source.js");
+  fixFonts, mapFontFamily, PRETENDARD_CSS, NAMES_PRETENDARD, makeVarRenamer, moveCss, moveJs, definesDollar, RESTORE_CSS, HK_FONT, PAGE_BRIDGE, isMinified, isTemplatePage } = require("./source.js");
 
 const SITE = "https://www.hankookilbo.com/interactive";
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -38,7 +38,7 @@ const DATA_FILE = /\.(txt|csv|tsv)$/i; // 사람이 읽는 자료라 비공개 �
 const MAYBE_USED = /\.(jpe?g|png|webp|gif|svg|avif|mp4|webm|mov|mp3|m4a|wav|ogg|json|geojson|topojson|csv|tsv|wasm|glb|gltf|vtt|srt)$/i; // 빠지면 페이지에 구멍이 나는 파일
 const TEXT_ATTR = /^(alt|title|placeholder|label|content|aria-.*)$/i; // 글이 들어가는 속성. "명단.csv" 라고 적혀 있어도 파일 주소가 아니다
 const DOCUMENT_FILE = /\.(pdf|docx?|hwpx?|pptx?|xlsx?|zip)$/i; // 링크로 걸어 둔 첨부 파일
-const SVG_FONT = { "var(--font-base)": "Pretendard Variable", "var(--font-serif)": "NanumMyeongjo" }; // SVG 속성에는 변수 대신 이름을 쓴다
+const FONT_ATTRS = ["font-family", "face"]; // SVG 와 옛 <font>. 여기에는 CSS 변수를 쓸 수 없다
 const EXECUTABLE = /^(|module|text\/javascript|application\/javascript)$/i;
 const blockContent = (html, id) => new RegExp(`<(style|script) id="${id}">[\\s\\S]*?</\\1>`).exec(html)[0];
 
@@ -65,7 +65,7 @@ function makeCarrier({ entry, outDir, mode, log }) {
   const queue = [];
   const taken = new Set();
   const use = (found) => {
-    if (taken.has(found.name) || found.file === entry || FONT_FILE.test(found.name) || NOT_PAGE_FILE.test(path.basename(found.name))) return;
+    if (taken.has(found.name) || found.file === entry || NOT_PAGE_FILE.test(path.basename(found.name))) return;
     taken.add(found.name);
     queue.push(found);
   };
@@ -73,6 +73,11 @@ function makeCarrier({ entry, outDir, mode, log }) {
   const { clashes, rename } = makeVarRenamer(codeTexts);
   if (clashes.length) log.push(`공통 부분과 이름이 겹치는 CSS 변수를 --page-… 로 바꿨습니다: ${clashes.map((n) => `--${n}`).join(", ")}`);
   const hasOwnDollar = codeTexts.some(definesDollar);
+  const keepPretendard =
+    files.some((f) => /\.(m?js|json)$/i.test(f.name) && !NOT_PAGE_FILE.test(path.basename(f.name)) && !LIBRARY_FILE.test(f.name) && NAMES_PRETENDARD.test(readText(f.file))) ||
+    scanTags(readText(entry)).tags.some((tag) => tag.name === "script" && NAMES_PRETENDARD.test(tag.content ?? ""));
+  const isBaseFontUrl = (url) => !keepPretendard && PRETENDARD_CSS.test(url);
+  const lostFonts = new Set();
   const written = []; // 옮긴 코드. 이름을 조합해 부르는 파일을 여기서 찾는다
   const composed = [];
   const named = new Set(); // 코드에 이름이 그대로 적힌 자료 파일 — ["seoul.csv"].map((f) => fetch("data/" + f))
@@ -92,7 +97,10 @@ function makeCarrier({ entry, outDir, mode, log }) {
       log.push(`페이지 안에 박힌 이미지를 ${name} 으로 뺐습니다`);
       return prefix + name;
     });
-  const tidyCss = (css, fromDir = "") => extract(fixRefs(mode === "move" ? moveCss(fixFonts(css)) : fixFonts(css), { resolve, fromDir, onUse: use }), fromDir ? "../".repeat(fromDir.split("/").length) : "");
+  const tidyCss = (css, fromDir = "") => {
+    const fonts = fixFonts(css, { resolve, fromDir, keepPretendard, onMissing: (family) => lostFonts.add(family) });
+    return extract(fixRefs(mode === "move" ? moveCss(fonts) : fonts, { resolve, fromDir, onUse: use }), fromDir ? "../".repeat(fromDir.split("/").length) : "");
+  };
   const tidyJs = (js, { fromDir = "", name = "" } = {}) => {
     const based = mode === "keep" ? fixBuildBase(js, fromDir) : js;
     if (based !== js && !hasFixedBase) log.push('빌드할 때 정한 기준 주소 "/" 를 올린 자리에 맞게 바꿨습니다');
@@ -119,10 +127,7 @@ function makeCarrier({ entry, outDir, mode, log }) {
       if (fixed !== decode(tag.attrs[name])) set(name, escapeAttr(fixed));
     };
     if (tag.attrs.style) change("style", fixFonts(decode(tag.attrs.style)));
-    if (tag.attrs["font-family"]) {
-      const mapped = fixFonts(`font-family:${decode(tag.attrs["font-family"])}`).slice("font-family:".length);
-      if (SVG_FONT[mapped]) change("font-family", SVG_FONT[mapped]);
-    }
+    for (const name of FONT_ATTRS) if (tag.attrs[name]) change(name, mapFontFamily(decode(tag.attrs[name])));
     if (mode === "move") for (const name of Object.keys(tag.attrs)) if (/^on[a-z]+$/.test(name) && tag.attrs[name]) change(name, moveJs(decode(tag.attrs[name]), { hasOwnDollar }));
     const linked = tag.name === "a" && DOCUMENT_FILE.test((tag.attrs.href ?? "").split(/[?#]/)[0]) ? resolve(decode(tag.attrs.href)) : null;
     if (linked) {
@@ -188,11 +193,12 @@ function makeCarrier({ entry, outDir, mode, log }) {
       }
       useComposed();
     } while (queue.length);
+    if (lostFonts.size) log.push(`! 원본 폴더에 파일이 없는 글꼴입니다. 원본에서도 그 글자는 다른 글꼴로 보입니다. 5단계에서 알리세요: ${[...lostFonts].join(", ")}`);
     if (guessed.length) log.push(`! 스크립트가 이름을 조합해 부르는 폴더라 함께 옮겼습니다. 페이지에 나오지 않는 사진·자료가 섞였으면 결과물에서 지우세요: ${guessed.join(", ")}`);
     const data = [...taken].filter((name) => DATA_FILE.test(name));
     if (data.length) log.push(`! 올리면 누구나 볼 수 있는 자료 파일입니다. 연락처 같은 비공개 내용이 없는지 열어 보세요: ${data.join(", ")}`);
   }
-  return { rename, tidyCss, tidyJs, tidyData, tidyHtml, localizeImages, flush, taken, files };
+  return { isBaseFontUrl, rename, tidyCss, tidyJs, tidyData, tidyHtml, localizeImages, flush, taken, files };
 }
 
 /** 여는 태그와 그 짝까지 통째로 (script·style·title 은 내용 포함) */
@@ -214,10 +220,11 @@ const isOnlyTracker = (code) => TRACKER_CALL.test(code) && !/[\p{L}\d]/u.test(TR
 const dropTrackerNoscript = (html) => html.replace(/<noscript\b[^>]*>(?:(?!<\/noscript)[\s\S])*<\/noscript\s*>/gi, (all) => (/googletagmanager\.com|google-analytics\.com|facebook\.com\/tr\b|clarity\.ms|hotjar\.com|wcs\.naver\./i.test(all) ? "" : all));
 /** 다른 곳의 통계·공유 스크립트인가. 페이지의 코드나 자료가 섞여 있으면 남기고 할 일로 알린다 */
 const isForeign = (tag) => (tag.attrs.src ? FOREIGN_SCRIPT.test(tag.attrs.src) : isOnlyTracker(tag.content ?? ""));
-const isStylesheet = (tag) => tag.name === "link" && /stylesheet/i.test(tag.attrs.rel ?? "");
-/** 올리지 않는 글꼴 파일을 미리 받는 링크 */
+/** 스타일 링크. 미리 받아 두었다가 onload 에서 rel 을 stylesheet 로 바꾸는 것도 있다 */
+const isStylesheet = ({ name, attrs }) => name === "link" && (/stylesheet/i.test(attrs.rel ?? "") || (/^style$/i.test(attrs.as ?? "") && /stylesheet/i.test(attrs.onload ?? "")));
+/** 글꼴 파일을 미리 받는 링크. 없어도 글꼴은 나오고, 안 쓰는 파일이 딸려 올라가지 않게 뺀다 */
 const isFontPreload = ({ attrs }) => /preload|prefetch/i.test(attrs.rel ?? "") && (/^font$/i.test(attrs.as ?? "") || FONT_FILE.test((attrs.href ?? "").split(/[?#]/)[0]));
-const isDroppedLink = (tag) => tag.name === "link" && (isFontPreload(tag) || /icon|preconnect|dns-prefetch|canonical|manifest/i.test(tag.attrs.rel ?? "") || isTextFontUrl(tag.attrs.href ?? ""));
+const isDroppedLink = (tag, { isBaseFontUrl }) => tag.name === "link" && (isFontPreload(tag) || /icon|preconnect|dns-prefetch|canonical|manifest/i.test(tag.attrs.rel ?? "") || isBaseFontUrl(tag.attrs.href ?? ""));
 const isDroppedMeta = (tag) => tag.name === "meta" && (tag.attrs.charset !== undefined || /^(description|keywords|author|generator|theme-color|viewport|title)$|^(og|twitter|fb|article|hk|kakao)[:_]/i.test(tag.attrs.name ?? tag.attrs.property ?? "") || /content-type/i.test(tag.attrs["http-equiv"] ?? ""));
 
 function bodyRange(html, { tags, closes }) {
@@ -229,7 +236,7 @@ function bodyRange(html, { tags, closes }) {
 
 const attrText = (attrs) => Object.entries(attrs).map(([k, v]) => (v === "" ? ` ${k}` : ` ${k}="${escapeAttr(decode(v))}"`)).join("");
 const noteDropped = (tag, log) => {
-  if (isTextFontUrl(tag.attrs.href ?? "")) log.push(`글꼴 링크를 뺐습니다: ${tag.attrs.href}`);
+  if (PRETENDARD_CSS.test(tag.attrs.href ?? "")) log.push(`Pretendard 는 한국일보 기본 글꼴로 이었습니다. 뺀 링크: ${tag.attrs.href}`);
   if (tag.name === "script") log.push(`다른 통계·공유 스크립트를 뺐습니다: ${tag.attrs.src ?? tag.content.trim().replace(/\s+/g, " ").slice(0, 60)}`);
 };
 const noteViewport = (tags, log) => {
@@ -248,6 +255,24 @@ function linkToTop(body, bodyId, scripts, log) {
   return { body: body.replace(hasTop ? /(\shref\s*=\s*)["']#["']/gi : /(\shref\s*=\s*)["']#(?:top)?["']/gi, `$1"#${id}"`), id };
 }
 
+const LEADING_RULE = /^(?:\s|\/\*[^*]*\*+(?:[^/*][^*]*\*+)*\/)*(?:@charset\s[^;{}]*;|(@layer\s[^;{}]*;)|(@import\s*(?:url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\s*\)|"[^"]*"|'[^']*'))((?:\s*(?:layer\b(?:\([^)]*\))?|supports\((?:[^()]|\([^()]*\))*\)))*)([^;{}]*)(?:;|$))/i;
+/** 화면 조건 둘을 함께 건다. 종류(print, screen)는 앞에, (min-width:…) 는 뒤에 와야 한다 */
+const joinMedia = (a, b) => (!a || !b ? a || b : b.startsWith("(") ? `${a} and ${b}` : a.startsWith("(") ? `${b} and ${a}` : b);
+/** <style> 맨 앞의 @import 를 떼어 낸다. 여러 <style> 을 하나로 합치면 맨 앞이 아니게 되어 브라우저가 무시하기 때문이다. media 는 그 <style> 의 조건 */
+function splitImports(css, media) {
+  const imports = [];
+  const layers = []; // @import 앞의 층 순서는 함께 옮기고, 뒤에 @import 가 없으면 제자리에 둔다
+  let rest = css;
+  for (let found; (found = LEADING_RULE.exec(rest)); ) {
+    const [all, layer, load, scope = "", query = ""] = found;
+    rest = rest.slice(all.length);
+    if (layer) layers.push(layer);
+    if (load) imports.push(...layers.splice(0), `${[load, scope.trim(), joinMedia(media, query.trim())].filter(Boolean).join(" ")};`);
+    if (!layers.length) css = rest;
+  }
+  return { imports, css: css.trim() };
+}
+
 /** 옮겨 심기: 공식 템플릿을 복사하고 본문·스타일·스크립트를 정해진 자리에 넣는다 */
 async function buildMoved(source, carrier, brief, log) {
   let page = readText(TEMPLATE);
@@ -255,6 +280,7 @@ async function buildMoved(source, carrier, brief, log) {
   const { open, start, end } = bodyRange(source, scan);
   const links = [];
   const styles = [];
+  const imports = [];
   const scripts = [];
   const cuts = [];
   noteViewport(scan.tags, log);
@@ -262,9 +288,11 @@ async function buildMoved(source, carrier, brief, log) {
     if (tag.name === "title" && isInsideSvg(source, tag)) continue; // 지도·차트의 말풍선
     const inBody = tag.start >= start && tag.start < end;
     if (tag.name === "style") {
-      const css = carrier.tidyCss(tag.content).trim();
-      styles.push(tag.attrs.media && !/^\s*all\s*$/i.test(tag.attrs.media) ? `@media ${tag.attrs.media}{\n${css}\n}` : css);
-    } else if (isStylesheet(tag) && !isDroppedLink(tag)) links.push(carrier.tidyHtml(tag.source));
+      const media = /^\s*all\s*$/i.test(tag.attrs.media ?? "") ? "" : (tag.attrs.media ?? "").trim();
+      const own = splitImports(carrier.tidyCss(tag.content.replace(/^\s*<!--|-->\s*$/g, "")), media); // 옛 페이지는 스타일을 <!-- --> 로 감싼다
+      imports.push(...own.imports);
+      styles.push(media ? `@media ${media}{\n${own.css}\n}` : own.css);
+    } else if (isStylesheet(tag) && !isDroppedLink(tag, carrier)) links.push(carrier.tidyHtml(tag.source));
     else if (isStylesheet(tag)) noteDropped(tag, log);
     else if (tag.name === "script" && !isForeign(tag)) scripts.push({ attrs: tag.attrs, open: carrier.tidyHtml(tag.source), code: EXECUTABLE.test(tag.attrs.type ?? "") ? carrier.tidyJs(tag.content) : carrier.tidyData(tag) });
     else if (tag.name === "script") noteDropped(tag, log);
@@ -280,12 +308,12 @@ async function buildMoved(source, carrier, brief, log) {
   const projectScript = isInline ? scripts.pop().code.trim() : "";
   const others = scripts.map((s) => `${s.open}${s.attrs.src ? "" : s.code}</script>`).join("\n");
 
-  const [bg, text] = [brief.colors?.bg ?? "#111", brief.colors?.text ?? "#fff"];
+  const [bg, text] = [brief.colors?.bg ?? "#fff", brief.colors?.text ?? "#111"];
   const put = (find, replace) => {
     if (!page.includes(find)) throw new Error(`템플릿에서 자리를 찾지 못했습니다: ${find.slice(0, 40)}`);
     page = page.replace(find, () => replace);
   };
-  put('<style id="project-style">\n:root{\n  --bg-base:#111;\n  --font-col-base:#fff;\n}\n', `<script id="source-bridge">\n${PAGE_BRIDGE}\n</script>\n<style id="source-reset">\n${RESTORE_CSS}\n</style>\n${links.length ? links.join("\n") + "\n" : ""}\n<style id="project-style">\n:root{\n  --bg-base:${bg};\n  --font-col-base:${text};\n}\n${styles.filter(Boolean).join("\n\n")}\n`);
+  put('<style id="project-style">\n:root{\n  --bg-base:#111;\n  --font-col-base:#fff;\n}\n', `<script id="source-bridge">\n${PAGE_BRIDGE}\n</script>\n<style id="source-reset">\n${RESTORE_CSS}\n</style>\n${links.length ? links.join("\n") + "\n" : ""}\n<style id="project-style">\n${imports.map((one) => `${one}\n`).join("")}:root{\n  --bg-base:${bg};\n  --font-col-base:${text};\n}\n${styles.filter(Boolean).join("\n\n")}\n`);
   // 원본 <body> 의 class·style·data-* 는 body 노릇을 하는 .source-body 로, <html> 의 것은 <html> 로 옮긴다
   const bodyAttrs = { ...open?.attrs, id: top.id, class: ["source-body", open?.attrs.class].filter(Boolean).join(" ") };
   for (const name of Object.keys(bodyAttrs)) {
@@ -313,7 +341,7 @@ async function buildKept(source, carrier, brief, log) {
     const viewport = tag.name === "meta" && tag.attrs.name === "viewport";
     if (viewport && /user-scalable|maximum-scale/i.test(tag.attrs.content ?? "")) log.push("원본의 확대 막기 설정(viewport)을 뺐습니다. 게임이면 확대되지 않는지 확인하세요");
     const content = (text) => ({ start: tag.end, end: tag.end + tag.content.length, text });
-    if ((tag.name === "title" && !isInsideSvg(source, tag)) || isDroppedMeta(tag) || isDroppedLink(tag) || tag.name === "base" || (tag.name === "script" && isForeign(tag))) {
+    if ((tag.name === "title" && !isInsideSvg(source, tag)) || isDroppedMeta(tag) || isDroppedLink(tag, carrier) || tag.name === "base" || (tag.name === "script" && isForeign(tag))) {
       edits.push(whole(tag));
       noteDropped(tag, log);
       continue;
@@ -333,12 +361,14 @@ async function buildKept(source, carrier, brief, log) {
   next = scanTags(page);
   const head = next.tags.find((t) => t.name === "head");
   const headClose = next.closes.find((t) => t.name === "head");
-  // 헤더 아이콘과 바이라인 색은 body·html 의 배경색으로 정해진다. 그라데이션·사진 배경이면 색이 없으므로 html 에 깔아 준다.
-  // 원본이 html 색을 정했으면(어두운 화면 포함) 그 색이 이기게 :where 로 둔다
-  const keepCss = `${blockContent(parts, "hk-keep-css")}\n<style id="project-style">\n:where(html){background-color:${brief.colors?.bg ?? "#fff"}}\n</style>`;
+  // 헤더 아이콘과 바이라인 색은 body·html 의 배경색으로 정해진다. 그라데이션·사진뿐이면 읽을 색이 없으므로 이름으로 알려 준다.
+  // html 에 배경색을 깔면 body 의 배경이 화면 전체로 번지지 못해 양옆이 단색이 된다
+  const keepCss = `${blockContent(parts, "hk-keep-css")}\n<style id="project-style">\n:root{--hk-page-bg:${brief.colors?.bg ?? "#fff"}}\n${HK_FONT}\n</style>`;
+  // 원본이 글꼴을 정하지 않은 글에만 먹히게, 가장 약한 자리(맨 먼저 나온 @layer)에 둔다
+  const baseFont = '<style id="source-font">\n@layer hk-base-font{html,input,button,select,textarea{font-family:var(--font-base)}}\n</style>';
   const { open, start, end } = bodyRange(page, next);
   const at = (position, text) => ({ start: position, end: position, text });
-  const inserts = head && headClose ? [at(head.end, `\n${headCommon}\n`), at(headClose.start, `${keepCss}\n`)] : [at(open?.start ?? next.tags.find((t) => t.name === "html").end, `\n<head>\n${headCommon}\n${keepCss}\n</head>\n`)];
+  const inserts = head && headClose ? [at(head.end, `\n${headCommon}\n${baseFont}\n`), at(headClose.start, `${keepCss}\n`)] : [at(open?.start ?? next.tags.find((t) => t.name === "html").end, `\n<head>\n${headCommon}\n${baseFont}\n${keepCss}\n</head>\n`)];
   if (brief.stage) inserts.push(at(start, '\n<div class="hk-keep-stage">'));
   inserts.push(at(end, `${brief.stage ? "</div>\n" : ""}${byline}\n${blockContent(parts, "hk-keep-js")}\n${blockContent(parts, "hk-common-js")}\n`));
   return carrier.localizeImages(applyEdits(page, inserts));
@@ -413,8 +443,6 @@ const TODO = [
   { modes: "move keep", re: /class=["'](?:[^"']*\s)?byline(?=[\s"'])/g, what: "공통 바이라인과 이름이 겹침 → 다른 이름으로. 원본의 바이라인이면 빼기" },
   { modes: "move keep", re: /<(?:nav|header|footer)\b/g, what: "로고·메뉴·저작권 줄이면 공통 부분과 겹치니 빼기" },
   { modes: "move keep", re: /<a\b[^>]*\shref=["'](?!https?:|\/\/|mailto:|tel:|#)[^"'#?]+\.html?(?=[?#"'])/g, what: "다른 페이지로 가는 링크 → 올리는 페이지는 하나라 끊어짐. 알리기" },
-  { modes: "move keep", re: /\bfont\s*:\s*(?![^;{}]*(?:var\(--|inherit|monospace))[^;{}]*\d(?:px|r?em|vw|pt)[^;{}]*[a-z가-힣]{3,}|\.font\s*=\s*["'`]|fontFamily/g, what: "글꼴 이름이 들어 있으면 두 서체로" },
-  { modes: "move keep", re: /@font-face\s*\{/g, what: "아이콘 글꼴 파일은 올릴 수 없음 → 같은 아이콘의 CDN 링크나 SVG 로" },
   { modes: "move keep", re: /Kakao\.(?:Link|Share|init)|kakao\.link|\bgtag\s*\(|\bfbq\s*\(|\bgtm\.js\b|["']GTM-[A-Z0-9]+["']|google-analytics\.com|clarity\.ms|hotjar\.com|\bwcs_do\b/gi, what: "카카오톡 공유 버튼·다른 통계 호출은 빼기 (공통 부분이 맡음)" },
   { modes: "move keep", re: /BrowserRouter|createBrowserRouter|location\.pathname/g, what: "주소(/interactive/이름/)에 따라 화면이 달라지면 안 됨" },
   { modes: "move keep", re: /["'(]http:\/\/(?!www\.w3\.org|localhost)/g, what: "http:// → https:// 또는 파일로" },
@@ -545,7 +573,7 @@ async function main() {
     const source = carrier.rename(dropTrackerNoscript(readText(entry)));
     page = brief.mode === "keep" ? await buildKept(source, carrier, brief, log) : await buildMoved(source, carrier, brief, log);
     carrier.flush();
-    const left = carrier.files.filter((f) => !carrier.taken.has(f.name) && f.file !== entry && !NOT_PAGE_FILE.test(path.basename(f.name)) && !FONT_FILE.test(f.name));
+    const left = carrier.files.filter((f) => !carrier.taken.has(f.name) && f.file !== entry && !NOT_PAGE_FILE.test(path.basename(f.name)));
     const [assets, others] = [left.filter((f) => MAYBE_USED.test(f.name)), left.filter((f) => !MAYBE_USED.test(f.name))].map((list) => list.map((f) => f.name).join(", "));
     if (assets) log.push(`! 쓰는 곳을 찾지 못해 옮기지 않은 사진·영상·자료입니다. 스크립트가 이름을 만들어 부르는 파일이면 빠진 것입니다. 원본 코드에서 확인하고, 쓰는 것이면 결과물의 같은 자리에 복사하세요: ${assets}`);
     if (others) log.push(`옮기지 않은 파일 (페이지에서 쓰는 곳을 찾지 못함): ${others}`);

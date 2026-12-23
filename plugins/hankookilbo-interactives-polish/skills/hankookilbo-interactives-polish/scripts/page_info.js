@@ -122,5 +122,5 @@ function main() {
   for (const [label, value] of lines) console.log(`${label}: ${value}`);
 }
 
-module.exports = { FONT_SERVICE, ICON_FONT, isTextFontUrl, listFiles, readInfo, readJpegSize, findExternalData, SHARE_IMAGES, PLACEHOLDER_KEY };
+module.exports = { isTextFontUrl, listFiles, readInfo, readJpegSize, findExternalData, SHARE_IMAGES, PLACEHOLDER_KEY };
 if (require.main === module) main();

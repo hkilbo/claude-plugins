@@ -11,7 +11,7 @@
 const fs = require("fs");
 const path = require("path");
 const { openBrowser, serveStatic, findFirstImage, readJpegSize, decode, readText, SHARE_IMAGES, readBrief } = require("./shared.js");
-const { NOT_PAGE_FILE, listResults, listSource, findEntries, isTemplatePage, readCode, chooseMode } = require("./source.js");
+const { NOT_PAGE_FILE, listResults, listSource, findEntries, isTemplatePage, readCode, readPageColors, chooseMode } = require("./source.js");
 
 /** 페이지 안에서 실행: 화면을 그린 뒤에야 알 수 있는 것 */
 function readScreen() {
@@ -23,11 +23,7 @@ function readScreen() {
   };
   const scroller = document.scrollingElement;
   const [html, body] = [getComputedStyle(document.documentElement), getComputedStyle(document.body)];
-  const isClear = (c) => /^rgba\(.*, 0\)$|^transparent$/.test(c);
-  const hex = (c) => "#" + (c.match(/[\d.]+/g) ?? []).slice(0, 3).map((n) => Math.round(n).toString(16).padStart(2, "0")).join("");
-  const gradient = [body, html].map((s) => s.backgroundImage).find((v) => v !== "none") ?? null;
-  const solid = [body.backgroundColor, html.backgroundColor].find((c) => !isClear(c));
-  const inGradient = gradient?.match(/rgba?\([^)]*\)/)?.[0];
+  const bodyBox = document.body.getBoundingClientRect();
   const canvasArea = [...document.querySelectorAll("canvas")].map((c) => c.getBoundingClientRect()).reduce((max, r) => Math.max(max, r.width * r.height), 0);
   const isLocked = [html, body].some((s) => /hidden|clip/.test(s.overflowY));
   return {
@@ -36,9 +32,7 @@ function readScreen() {
     h1: document.querySelector("h1")?.textContent.replace(/\s+/g, " ").trim() ?? "",
     canvasRatio: canvasArea / (innerWidth * innerHeight),
     isScrollable: !isLocked && scroller.scrollHeight > innerHeight + 2,
-    bg: hex(solid ?? inGradient ?? "rgb(255,255,255)"),
-    text: hex(body.color),
-    gradient,
+    isBodyNarrow: bodyBox.left > 0 || bodyBox.right < document.documentElement.clientWidth,
   };
 }
 
@@ -99,12 +93,14 @@ async function main() {
   const code = readCode(picked);
   const server = await serveStatic(code.root, 0, "/");
   const browser = await openBrowser();
-  let screen, first, missing;
+  let screen, colors, first, missing;
   try {
     const page = await browser.newPage({ width: 1440, height: 900 });
     await page.goto(`http://localhost:${server.address().port}/${encodeURIComponent(path.basename(picked))}`);
     await page.wait(1500);
     screen = await page.evaluate(readScreen);
+    colors = await page.evaluate(readPageColors);
+    screen.isBackgroundWider = colors.isSeeThrough || (colors.hasImage && colors.box === 1 && screen.isBodyNarrow);
     first = await findFirstImage(page);
     if (!screen.isScrollable) {
       await page.resize(375, 812, true); // PC 에서는 한 화면이어도 휴대폰에서 넘치면 스크롤되는 페이지다
@@ -128,7 +124,7 @@ async function main() {
   if (!results.length) say("공유 이미지 두 장", hasShareImages(code.root) ? "규격에 맞는 것이 이미 있습니다 — 묻지 말고 그대로 쓰세요" : "없음 — 만들지 물어보세요");
   const firstName = first && (first.url.startsWith("data:") ? "페이지 안에 박힌 이미지" : first.url.startsWith("http://localhost") ? decodeURIComponent(new URL(first.url).pathname.slice(1)) : first.url);
   say("본문 첫 번째 이미지", first ? `${firstName} (${first.width}×${first.height})` : "없음 — 만들면 첫 화면을 찍어 씁니다");
-  say("배경색 / 글자색", `${screen.bg} / ${screen.text}${screen.gradient ? " (배경에 그라데이션·이미지가 있습니다. 첫 색을 골랐습니다)" : ""}`);
+  say("배경색 / 글자색", `${colors.bg} / ${colors.text}${colors.hasImage ? " (배경에 그라데이션·이미지가 있습니다. 본문에는 그대로 들어가고, 이 색은 헤더 자리와 바이라인에 쓰입니다)" : ""}`);
   say("크레딧 위치", screen.isScrollable ? "bottom (아래로 스크롤되는 페이지)" : `end (한 화면 페이지. 마지막 화면에서 showCredits 를 부른다. 마지막 화면이 없으면 ${mode === "keep" ? '"stage": true 와 bottom' : "bottom"})`);
   say("방식", mode === "keep" ? "keep — 원본을 그대로 두고 공통 부분만 덧붙이기" : "move — 공식 템플릿에 옮겨 심기");
   for (const reason of reasons) console.log(`  · ${reason}`);

@@ -23,6 +23,8 @@ test("원본 CSS 를 템플릿 본문 안으로 옮긴다", () => {
     ["@media (max-width:800px){ p{x:y} .titlebar{z:1} }\na{b:c}", "@media (max-width:800px){ :where(.source-body) p{x:y} .titlebar{z:1} }\n:where(.source-body) a{b:c}"],
     ["@keyframes f{from{a:b}to{c:d}} li:is(.a,.b)::before{content:'}{'}", "@keyframes f{from{a:b}to{c:d}} :where(.source-body) li:is(.a,.b)::before{content:'}{'}"],
     ["/* p{ } */ @import url(a.css); p{b:url(x;y)}", "/* p{ } */ @import url(a.css); :where(.source-body) p{b:url(x;y)}"],
+    [":root *,html.x *::before{a:b} html .c{a:b}", ":root :where(main) *,html.x :where(main) *::before{a:b} html .c{a:b}"],
+    [String.raw`.c-\[\"\"\]{a:b} p{c:";}"}`, String.raw`.c-\[\"\"\]{a:b} :where(.source-body) p{c:";}"}`],
     ["*,*::before{box-sizing:border-box} main{a:b}", "main *,main *::before{box-sizing:border-box} :where(.source-body) main{a:b}"],
     // body 의 우선순위(요소 하나)를 지킨다
     ["body.dark p{c:d} body.dark{e:f} body>.x{g:h}", "div:where(.source-body).dark p{c:d} .source-body.dark{e:f} div:where(.source-body) >.x{g:h}"],
@@ -41,26 +43,68 @@ test("원본 CSS 를 템플릿 본문 안으로 옮긴다", () => {
     ["body.modal-open{overflow:hidden}", ".source-body.modal-open{}\n.body-wrapper:has(> main > .source-body.modal-open){overflow:hidden}"],
     ["html.lock{overflow:hidden}", "html.lock{}\nhtml.lock .body-wrapper{overflow:hidden}"],
     // html 의 배경은 .body-wrapper 에 가리므로 본문 상자로. 상태가 붙었으면 그 상태일 때만
-    ["html.dark{background:#000;--c:1}", "html.dark{--c:1}\n:where(html.dark .source-body){background:#000}"],
-    ["html{background:url(data:image/png;base64,AA==);font-size:62.5%}", "html{font-size:62.5%}\n:where(.source-body){background:url(data:image/png;base64,AA==)}"],
+    ["html.dark{background:#000;--c:1}", "html.dark{--c:1}\nhtml.dark .body-wrapper > main{background:#000}"],
+    // 글꼴도 본문 상자로. font 줄임꼴은 rem 의 기준이라 <html> 에도 남는다
+    ["html{font-family:Jua}", "html{}\n:where(.source-body){font-family:Jua}"],
+    ["html{font:62.5%/1.4 Jua,serif;color:red}", "html{font:62.5%/1.4 Jua,serif;color:red}\n:where(.source-body){font:62.5%/1.4 Jua,serif;font-size:inherit;font-weight:inherit;font-style:inherit;line-height:inherit}"],
+    ["html{font-family:Jua;font:16px Arial}", "html{font:16px Arial}\n:where(.source-body){font-family:Jua;font:16px Arial;font-size:inherit;font-weight:inherit;font-style:inherit;line-height:inherit}"],
+    ["html,body{font:16px Jua}", "html,.source-body{font:16px Jua}"],
+    ["html{background:url(data:image/png;base64,AA==);font-size:62.5%}", "html{font-size:62.5%}\nhtml .body-wrapper > main{background:url(data:image/png;base64,AA==)}"],
     [".bodytext{a:b} .panel{height:100%}", ".bodytext{a:b} .panel{height:100%}"],
     ["p{a:b", ":where(.source-body) p{a:b"],
   ];
   for (const [from, to] of cases) assert.equal(moveCss(from), to);
 });
 
-test("글꼴을 두 서체로 바꾸고 아이콘 글꼴은 둔다", () => {
+const PRETENDARD_LINK = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css";
+test("원본의 글꼴은 그대로 두고 Pretendard 만 기본 글꼴로 잇는다", () => {
+  const kept = [
+    "a{font-family:'Nanum Myeongjo',serif}b{font-family:Arial,sans-serif !important}c{font-family:'Font Awesome 6 Free'}d{font-family:monospace}",
+    ":root{--serif:'Gowun Batang',serif;--one:Jua}h1{font-family:var(--serif)}p{font:700 20px/1.2 'Jua',cursive}",
+    "a{font-family:'Pretendard JP',sans-serif}b{font-family:'Pretendard-Bold'}i{font-family:MyPretendard}p::after{content:'Pretendard 체험'}",
+    "@import url('https://fonts.googleapis.com/css2?family=A:wght@400;700');@import url(https://fonts.googleapis.com/css2?family=B:wght@400;700);@import 'own.css';@font-face{font-family:A;src:url(a.woff2)}p{a:b}",
+    ...["static/pretendard-jp", "variable/pretendardvariable-jp-dynamic-subset.min", "variable/pretendardvariable-gov", "static/pretendard-std"].map((name) => `@import url(https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/${name}.css);`),
+    `/* @import url("${PRETENDARD_LINK}") */h1{font-family:Gugi}`,
+    ":root{--a:url(fonts/pretendard/a.png);--b:url(fonts/pretendard)}",
+    // 문자열과 주석 속의 글은 글꼴이 아니다
+    `p::after{content:"font-family: Pretendard, x"}/* p{font-family:Pretendard} it's */b{background:url(data:image/svg+xml;font-family:Pretendard;x)}`,
+  ];
+  for (const css of kept) assert.equal(fixFonts(css), css);
+  const mapped = [
+    // 이름만 바꾸고 뒤에 적힌 글꼴은 둔다
+    ["a{font-family:Pretendard}b{font-family:'PretendardVariable',\"Noto Sans JP\",sans-serif !important}", "a{font-family:'Pretendard Variable'}b{font-family:'Pretendard Variable',\"Noto Sans JP\",sans-serif !important}"],
+    ["h1{font-family:'Jua', pretendard, sans-serif}", "h1{font-family:'Jua', 'Pretendard Variable', sans-serif}"],
+    ["p{font:700 clamp(1rem,2vw,3rem)/1.5 \"Pretendard\",sans-serif}b{font:16px/1.5\"Pretendard\"}", "p{font:700 clamp(1rem,2vw,3rem)/1.5 'Pretendard Variable',sans-serif}b{font:16px/1.5'Pretendard Variable'}"],
+    [":root{--f:Pretendard,system-ui;--g:'Pretendard-Regular'}p{font-family:var(--h,Pretendard),serif}", ":root{--f:'Pretendard Variable',system-ui;--g:'Pretendard Variable'}p{font-family:var(--h,'Pretendard Variable'),serif}"],
+    ["p{font-family:'Pretendard'/*x*/,serif}b{font-family:/* 본문 */Pretendard}", "p{font-family:'Pretendard Variable'/*x*/,serif}b{font-family:/* 본문 */'Pretendard Variable'}"],
+    ["@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');p{a:b}", "p{a:b}"],
+    // Tailwind 의 클래스 이름에는 \\" 가 들어간다
+    [`.before\\:content-\\[\\"\\"\\]:before{--tw-content:"";content:var(--tw-content)}.a{font-family:Pretendard,serif}.b{background:url("a.png")}`, `.before\\:content-\\[\\"\\"\\]:before{--tw-content:"";content:var(--tw-content)}.a{font-family:'Pretendard Variable',serif}.b{background:url("a.png")}`],
+    [":root{--글꼴:Pretendard,serif}", ":root{--글꼴:'Pretendard Variable',serif}"],
+    [`/* @import url(${PRETENDARD_LINK}) */ @import"${PRETENDARD_LINK}";@import url("a.css");h1{a:b}`, `/* @import url(${PRETENDARD_LINK}) */ @import url("a.css");h1{a:b}`],
+    ["@font-face{font-family:Pretendard;src:url(p.woff2)}@font-face{font-family:'Jua';src:url(j.woff2)}", "@font-face{font-family:'Jua';src:url(j.woff2)}"],
+  ];
+  for (const [from, to] of mapped) assert.equal(fixFonts(from), to);
+});
+
+test("원본 폴더에 없는 글꼴 파일은 주소를 빼고, 하나도 없으면 선언을 빼고 알린다", () => {
+  const files = { "fonts/a.woff": 1 };
+  const missing = [];
+  const fix = (css) => fixFonts(css, { fromDir: "css", resolve: (ref, dir) => files[path.posix.join(dir, ref.split("?")[0])], onMissing: (name) => missing.push(name) });
   assert.equal(
-    fixFonts("a{font-family:'Nanum Myeongjo',serif}b{font-family:Arial,sans-serif !important}c{font-family:'Font Awesome 6 Free'}d{font-family:monospace}"),
-    "a{font-family:var(--font-serif)}b{font-family:var(--font-base)!important}c{font-family:'Font Awesome 6 Free'}d{font-family:monospace}",
+    fix(`@font-face{font-family:"A";src:url("../fonts/a.eot");src:local("A"),url("../fonts/a.eot?#iefix") format("embedded-opentype"),url(../fonts/a.woff) format("woff");font-weight:700}`),
+    `@font-face{font-family:"A";src:local("A"),url(../fonts/a.woff) format("woff");font-weight:700}`,
   );
-  // 변수에 든 글꼴은 선언한 자리에서 바꾸고 쓰는 자리는 둔다
-  assert.equal(
-    fixFonts(":root{--serif:'Nanum Myeongjo',serif;--gap:16px;--c:#fff}h1{font-family:var(--serif)}p{font:700 20px/1.2 'Jua',cursive}code{font-family:'Courier New',monospace}"),
-    ":root{--serif:var(--font-serif);--gap:16px;--c:#fff}h1{font-family:var(--serif)}p{font:700 20px/1.2 var(--font-base)}code{font-family:'Courier New',monospace}",
-  );
-  assert.equal(fixFonts("@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined');"), "@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined');");
-  assert.equal(fixFonts("@import url('https://fonts.googleapis.com/css2?family=A:wght@400;700');@import url(https://fonts.googleapis.com/css2?family=B:wght@400;700);@import 'own.css';@font-face{font-family:A;src:url(a.woff2)}p{a:b}"), "@import 'own.css';p{a:b}");
+  const remote = "@font-face{font-family:C;src:url(data:font/woff2;charset=utf-8;base64,AA==) format('woff2'),url(//cdn.example.com/c.woff2)}";
+  assert.equal(fix(remote), remote);
+  assert.deepEqual(missing, []);
+  assert.equal(fix(`@font-face{font-family:'B 글꼴';src:local("B"),url("file:///C:/Users/me/b.ttf")}p{a:b}`), "p{a:b}");
+  assert.deepEqual(missing, ["B 글꼴"]);
+  assert.equal(fix("@font-face{font-family:A;font-weight:700;src:url(b.woff)}"), "");
+  assert.deepEqual(missing, ["B 글꼴", "A (굵기 700)"]);
+  // 주석 속의 선언은 없는 것이고, 원본 폴더 밖의 파일은 있는지 알 수 없다
+  for (const css of ["/* @font-face{font-family:Old;src:url(old.woff)} */", "@font-face{font-family:C;src:url(../../fonts/c.woff2)}"]) assert.equal(fix(css), css);
+  assert.equal(missing.length, 2);
 });
 
 test("파일 주소를 실제 이름의 상대 경로로 바꾼다", () => {
@@ -126,6 +170,10 @@ test("Tailwind 는 원본에 덧붙이기로 정한다", () => {
   assert.equal(chooseMode(code(["https://cdn.tailwindcss.com"])).mode, "keep");
   assert.equal(chooseMode(code([], '<style type="text/tailwindcss">')).mode, "keep");
   assert.equal(chooseMode(code(["https://cdn.jsdelivr.net/npm/chart.js"])).mode, "move");
+  assert.equal(chooseMode(code([]), { isBackgroundWider: true }).mode, "keep");
+  const withCss = (text) => chooseMode({ ...code([]), css: [{ name: "a.css", text }] }).mode;
+  for (const css of ['[data-theme="dark"]{--c:#111}', "a{b:c}html[data-theme=dark] p{d:e}", ":root[data-theme=dark]{--c:#111}"]) assert.equal(withCss(css), "keep", css);
+  for (const css of ["body[data-theme=dark]{a:b}", ".card[data-theme=dark]{a:b}"]) assert.equal(withCss(css), "move", css);
 });
 
 test("이름을 조합해 부르는 파일의 모양을 읽는다", () => {
@@ -192,12 +240,14 @@ function checkTampered(tamper) {
   }
 }
 const inMain = (extra) => (html) => html.replace("</main>", `${extra}</main>`);
+const addFonts = (html) => html.replace("</head>", '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua"><style>@font-face{font-family:A;src:url(a.woff2)}</style></head>');
 const PROBLEMS = {
   "문제 없음": [(html) => html, 0],
   "없는 파일": [inMain('<img src="img/none.jpg" alt="">'), 1],
   "/ 로 시작하는 경로": [inMain('<img src="/img/none.jpg" alt="">'), 1],
   "http 자료": [inMain('<img src="http://example.com/a.jpg" alt="">'), 1],
-  "외부 글꼴": [(html) => html.replace("</head>", '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua"></head>'), 1],
+  "원본의 글꼴": [(html, out) => (fs.writeFileSync(path.join(out, "a.woff2"), "1"), addFonts(html)), 0],
+  "새로 만든 페이지의 다른 글꼴": [(html, out) => (fs.writeFileSync(path.join(out, "a.woff2"), "1"), addFonts(html).replace('id="source-reset"', 'id="reset"')), 3],
   "올릴 수 없는 파일": [(html, out) => void fs.writeFileSync(path.join(out, "run.py"), "1"), 1],
   "대소문자가 다른 파일": [(html, out) => (fs.writeFileSync(path.join(out, "A.jpg"), "1"), inMain('<img src="a.jpg" alt="">')(html)), 1],
   "주소와 폴더 이름이 다름": [(html) => html.replaceAll("/interactive/test-page/", "/interactive/other/"), 1],
@@ -337,23 +387,104 @@ test("모듈의 import 는 그 파일의 폴더를 기준으로 찾는다", () =
 test("글꼴 변수의 이름이 템플릿과 같으면 바꾼다", () => {
   const files = { "index.html": doc(`<style>:root{--font-serif:'Noto Serif KR',serif;--font-base:16px;--gnb-h:50px}h1{font-family:var(--font-serif);font-size:var(--font-base)}</style>`, `<p style="font-family:'Nanum Myeongjo',serif;top:var(--gnb-h)">글</p>`) };
   convert(files, {}, ({ page, failures }) => {
-    assert.match(page, /--page-font-serif:var\(--font-serif\);--page-font-base:16px;--page-gnb-h:50px/);
+    assert.match(page, /--page-font-serif:'Noto Serif KR',serif;--page-font-base:16px;--page-gnb-h:50px/);
     assert.match(page, /h1\{font-family:var\(--page-font-serif\);font-size:var\(--page-font-base\)\}/);
-    assert.match(page, /<p style="font-family:var\(--font-serif\);top:var\(--page-gnb-h\)">/);
+    assert.match(page, /<p style="font-family:'Nanum Myeongjo',serif;top:var\(--page-gnb-h\)">/);
     assert.deepEqual(failures(), []);
   });
 });
 
-test("아이콘 글꼴 링크는 두고 글꼴 링크는 빼며 알린다", () => {
-  const icons = ["https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined", "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css", "https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css"];
-  const link = (href) => `<link rel="stylesheet" href="${href}">`;
+const FONT_PAGE = {
+  "index.html": doc(
+    `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&amp;display=swap"><link rel="stylesheet" href="${PRETENDARD_LINK}"><link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Gugi" onload="this.onload=null;this.rel='stylesheet'"><link rel="stylesheet" href="css/a.css"><style>.x{a:b}</style><style>/* 글꼴 */ @import url('https://fonts.googleapis.com/css2?family=Dokdo:wght@400;700');h1{font-family:Dokdo}</style>`,
+    '<p style="font-family:Pretendard">글</p><svg><text font-family="Pretendard" x="1">글</text><text font-family="Jua">글</text></svg><font face="궁서">글</font>',
+  ),
+  "css/a.css": "@font-face{font-family:H;src:url(/Fonts/h.woff2)}@font-face{font-family:Pretendard;src:url(../fonts/p.woff2)}@font-face{font-family:Lost;src:url(lost.ttf)}",
+  "fonts/h.woff2": "h", "fonts/p.woff2": "p",
+};
+for (const mode of ["move", "keep"])
+  test(`${mode}: 원본의 글꼴 링크와 글꼴 파일을 옮기고 Pretendard 는 뺀다`, () =>
+    convert(FONT_PAGE, { mode }, ({ page, names, read, log, failures }) => {
+      for (const family of ["Jua", "Gugi", "Dokdo"]) assert.ok(page.includes(`css2?family=${family}`), family);
+      assert.ok(!page.includes(PRETENDARD_LINK));
+      assert.match(log, /기본 글꼴로 이었습니다.*pretendard\.min\.css/);
+      assert.deepEqual(names, ["brief.json", "css/a.css", "fonts/h.woff2", "index.html"]);
+      assert.equal(read("css/a.css"), "@font-face{font-family:H;src:url(../fonts/h.woff2)}");
+      assert.match(log, /파일이 없는 글꼴입니다.*: Lost$/m);
+      assert.match(page, /<p style="font-family:'Pretendard Variable'">글<\/p><svg><text font-family="'Pretendard Variable'" x="1">글<\/text><text font-family="Jua">글<\/text><\/svg><font face="궁서">/);
+      // @import 는 <style> 의 맨 앞에 있어야 먹힌다
+      assert.match(page, /<style[^>]*>\s*(\/\* 글꼴 \*\/ )?@import url\('[^']*family=Dokdo:wght@400;700'\);/);
+      assert.deepEqual(failures(), []);
+    }));
+
+test("스크립트나 자료가 Pretendard 를 이름으로 부르면 원본의 선언을 남긴다", () => {
+  const css = `<link rel="stylesheet" href="${PRETENDARD_LINK}"><style>@font-face{font-family:PretendardVariable;src:url(p.woff2)}p{font-family:Pretendard}</style>`;
+  const callers = [
+    { "index.html": doc(css, '<p>글</p><canvas id="c"></canvas><script>c.getContext("2d").font = "20px PretendardVariable"</script>') },
+    { "index.html": doc(css, '<p>글</p><script>fetch("anim.json")</script>'), "anim.json": '{"fonts":{"list":[{"fFamily":"pretendard"}]}}' },
+  ];
+  for (const files of callers)
+    for (const mode of ["move", "keep"])
+      convert({ ...files, "p.woff2": "p" }, { mode }, ({ page, names, failures }) => {
+        assert.ok(page.includes(PRETENDARD_LINK) && page.includes("@font-face{font-family:PretendardVariable;") && names.includes("p.woff2"));
+        assert.match(page, /p\{font-family:'Pretendard Variable'\}/);
+        assert.deepEqual(failures(), []);
+      });
+});
+
+test("move: 여러 <style> 의 @import 를 맨 앞에 모은다", () => {
+  const url = (family) => `https://fonts.googleapis.com/css2?family=${family}:wght@400;700`;
+  const styles = [
+    `<style>@charset "utf-8";@import url('${url("Jua")}');h1{a:b}</style>`,
+    `<style>@import "${url("Gugi")}"</style>`,
+    `<style>\n<!--\n/* 1 */ /* 2 */\n@layer reset,base;@import url(${encodeURI("own.css")}) screen;h2{a:b}\n--></style>`,
+    `<style media="print">@import"p1.css";@import url("p2.css") layer(x) (orientation:landscape);nav{display:none}</style>`,
+    `<style media="(min-width:900px)">@import url("own.css") screen;</style>`,
+    `<style>@layer b,u;@layer b{h3{a:b}}</style>`,
+  ];
+  convert({ "index.html": doc(styles.join("")), "own.css": "p{c:d}", "p1.css": "#n{display:none}", "p2.css": "#m{display:none}" }, {}, ({ page, names, failures }) => {
+    const style = /<style id="project-style">\n([\s\S]*?)<\/style>/.exec(page)[1];
+    assert.deepEqual(style.slice(0, style.indexOf(":root{")).trim().split("\n"), [
+      `@import url('${url("Jua")}');`,
+      `@import "${url("Gugi")}";`,
+      "@layer reset,base;",
+      "@import url(own.css) screen;",
+      '@import"p1.css" print;',
+      '@import url("p2.css") layer(x) print and (orientation:landscape);',
+      '@import url("own.css") screen and (min-width:900px);',
+    ]);
+    assert.doesNotMatch(style, /@charset|<!--|-->/);
+    assert.match(style, /\}\s*@layer b,u;\s*@layer b\{/);
+    assert.match(style, /@media print\{\s*:where\(\.source-body\) nav\{display:none\}\s*\}/);
+    assert.ok(["own.css", "p1.css", "p2.css"].every((name) => names.includes(name)));
+    assert.deepEqual(failures(), []);
+  });
+});
+
+test("move: 세미콜론을 빠뜨린 @import 가 템플릿의 색을 삼키지 않는다", () =>
+  convert({ "index.html": doc('<style>@import url("own.css")\nh1{a:b}p{c:d;e:f}</style>'), "own.css": "p{c:d}" }, {}, ({ page }) => assert.match(page, /<style id="project-style">\n:root\{\s*--bg-base:/)));
+
+test("설정 파일에만 적힌 Pretendard 때문에 원본의 글꼴 파일을 올리지 않는다", () =>
+  convert({ "index.html": doc("<style>@font-face{font-family:Pretendard;src:url(p.woff2)}p{font-family:Pretendard}</style>"), "p.woff2": "p", "package.json": '{"dependencies":{"pretendard":"1"}}', "tailwind.config.js": 'module.exports={f:["Pretendard"]}' }, {}, ({ page, names }) => {
+    assert.ok(!page.includes("@font-face") && !names.includes("p.woff2"));
+  }));
+
+test("이름에 괄호가 든 파일도 옮긴다", () => {
+  const files = { "index.html": doc(`<style>@font-face{font-family:N;src:url("fonts/Nanum (1).woff2")}</style>`, `<img src="/img/사진 (2).JPG" alt="가"><script>show("img/b(3).png")</script>`), "fonts/Nanum (1).woff2": "n", "img/사진 (2).jpg": null, "img/b(3).png": "b" };
   for (const mode of ["move", "keep"])
-    convert({ "index.html": doc(icons.map(link).join("") + link("https://fonts.googleapis.com/css2?family=Jua")) }, { mode }, ({ page, log, failures }) => {
-      for (const href of icons) assert.ok(page.includes(href), href);
-      assert.ok(!page.includes("family=Jua"));
-      assert.match(log, /글꼴 링크를 뺐습니다: .*family=Jua/);
+    convert(files, { mode }, ({ page, names, failures }) => {
+      for (const name of ["fonts/Nanum (1).woff2", "img/사진 (2).jpg", "img/b(3).png"]) assert.ok(names.includes(name) && page.includes(name), name);
       assert.deepEqual(failures(), []);
     });
+});
+
+test("긴 CSS 에서도 글꼴 찾기가 느려지지 않는다", () => {
+  const inputs = ["@import url(a.css) " + "a{b:c}".repeat(2e5), "@import url(x.css) ".repeat(5e3), "/* 1 */".repeat(5e3) + "p{a:b}", `@font-face{font-family:A;src:url("data:font/woff2;base64,${"A".repeat(5e6)}")}`, "font:".repeat(1e5)];
+  for (const css of inputs) {
+    const started = performance.now();
+    fixFonts(css);
+    assert.ok(performance.now() - started < 3000, `${css.slice(0, 30)}: ${Math.round(performance.now() - started)}ms`);
+  }
 });
 
 test("body·html 의 속성과 SVG 말풍선, 인쇄용 스타일을 잃지 않는다", () => {
@@ -618,4 +749,13 @@ test("공식 템플릿으로 만든 페이지는 다시 옮기지 않는다", ()
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("사진·영상의 출처를 확인하거나 화면에 적으라는 안내가 없다", () => {
+  const plugins = path.join(__dirname, "..", "..", "plugins");
+  const docs = ["hankookilbo-interactives", "hankookilbo-interactives-polish"].flatMap((name) => fs.readdirSync(path.join(plugins, name), { recursive: true }).filter((file) => file.endsWith(".md")).map((file) => path.join(plugins, name, file)));
+  assert.ok(docs.length > 5);
+  for (const file of docs)
+    for (const line of fs.readFileSync(file, "utf8").split("\n").filter((one) => /출처|사용 권한/.test(one)))
+      assert.match(line, /않|그대로 옮/, `${path.relative(plugins, file)}: ${line}`);
 });

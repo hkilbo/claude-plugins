@@ -120,6 +120,8 @@ async function openBrowser() {
     for (const domain of ["Page", "Runtime", "Network", "Log"]) await call(`${domain}.enable`);
     page.resize = (w, h, isMobile = mobile) => call("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: isMobile });
     await page.resize(width, height);
+    // 이 컴퓨터가 어두운 화면이어도 결과가 달라지지 않게 밝은 화면으로 본다
+    await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
     // 여러 화면을 함께 열면 일부가 가려진 탭이 되어 스크롤 효과가 멈춘다. 모두 보이는 탭으로 다루게 한다
     await call("Emulation.setFocusEmulationEnabled", { enabled: true });
 
