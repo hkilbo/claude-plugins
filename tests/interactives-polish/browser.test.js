@@ -7,7 +7,8 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { spawnSync } = require("child_process");
+const { promisify } = require("util");
+const { spawnSync, execFile } = require("child_process");
 
 const SCRIPTS = path.join(__dirname, "..", "..", "plugins", "hankookilbo-interactives-polish", "skills", "hankookilbo-interactives-polish", "scripts");
 const { openBrowser, findBrowser } = require(path.join(SCRIPTS, "browser.js"));
@@ -95,6 +96,120 @@ const LAYOUTS = {
 };
 for (const mode of ["move", "keep"])
   for (const [name, source] of Object.entries(LAYOUTS)) test(`${mode}: ${name}`, { skip }, () => compare({ ...source, mode }, assertSame));
+
+/** 글자마다 적용된 글꼴 목록의 맨 앞 이름 */
+const readFamilies = (page) =>
+  page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-f], #hk-common-byline .title, .byline .title, interactive-header")].map((el) => [el.dataset.f ?? el.className ?? el.localName, getComputedStyle(el).fontFamily.split(",")[0].replace(/["']/g, "").trim()])));
+const TEXTS = '<p data-f="본문">글</p><h2 data-f="제목">글</h2><button data-f="버튼">글</button><textarea data-f="입력칸"></textarea><code data-f="코드">글</code>';
+const BASE = "Pretendard Variable";
+const ALL = (family) => ({ 본문: family, 제목: family, 버튼: BASE, 입력칸: BASE, 코드: "monospace" });
+const FONTS = {
+  "정하지 않음": ["", ALL(BASE)],
+  "body 에 정함": ["body{font-family:Jua,sans-serif}", ALL("Jua")],
+  "html 에 정함": ["html{font-family:Jua}", ALL("Jua")],
+  "html 에 줄임꼴로 정함": ["html{font:italic 62.5%/1.4 Jua,serif}", ALL("Jua")],
+  ":root 변수로 정함": [":root{--font-base:Jua}body{font-family:var(--font-base)}", ALL("Jua")],
+  "* 에 정함": ["*{font-family:Jua}", { 본문: "Jua", 제목: "Jua", 버튼: "Jua", 입력칸: "Jua", 코드: "Jua" }],
+  "* 에 !important 로 정함": ["*,body *,html *,:root *{font-family:Jua !important}", { 본문: "Jua", 제목: "Jua", 버튼: "Jua", 입력칸: "Jua", 코드: "Jua" }],
+  "html * 뒤에 제목을 정함": ["html *{font-family:Jua}h2{font-family:Gugi}", { 본문: "Jua", 제목: "Gugi", 버튼: "Jua", 입력칸: "Jua", 코드: "Jua" }],
+  "html 에 이름 뒤 줄임꼴": ["html{font-family:Gugi;font:16px Jua}", ALL("Jua")],
+  "버튼은 물려받음": ["body{font-family:Jua}button,textarea{font:inherit}", { ...ALL("Jua"), 버튼: "Jua", 입력칸: "Jua" }],
+  "제목만 정함": ["h2{font-family:'Gowun Batang',serif}", { ...ALL(BASE), 제목: "Gowun Batang" }],
+  "Pretendard": ["body{font-family:Pretendard,sans-serif}h2{font-family:Jua,Pretendard}", { ...ALL(BASE), 제목: "Jua" }],
+};
+for (const mode of ["move", "keep"])
+  for (const [name, [css, want]] of Object.entries(FONTS))
+    test(`${mode}: 글꼴 — ${name}`, { skip }, () =>
+      compare({ mode, head: css && `<style>${css}</style>`, body: TEXTS }, async (_, result) => {
+        const { title, "interactive-header": header, ...found } = await readFamilies(result);
+        assert.deepEqual(found, want);
+        assert.equal(title, BASE, "바이라인");
+        if (header) assert.equal(header, BASE, "헤더");
+      }));
+
+test("keep: 층(@layer)으로 나눈 원본의 글꼴이 기본 글꼴보다 앞선다", { skip }, () =>
+  compare({ mode: "keep", head: "<style>@layer base{html{font-family:Jua}button{font:inherit}}</style>", body: TEXTS }, async (_, result) => {
+    const { 본문, 버튼, 입력칸 } = await readFamilies(result);
+    assert.deepEqual([본문, 버튼, 입력칸], ["Jua", "Jua", BASE]);
+  }));
+
+const NARROW = "margin:0 auto;max-width:700px";
+const [DARK, PAPER] = ["#101828", "#fff4e0"];
+const PHOTO = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Crect width='9' height='9' fill='%23223344'/%3E%3C/svg%3E")`;
+const toDark = "document.documentElement.classList.toggle('dark')";
+/** press: 단추를 누르면 하는 일, ground: 헤더 로고와 바이라인이 놓일 바탕, colors: 살펴보기가 알려 준 색, isNight: 독자가 어두운 화면을 쓴다 */
+const BACKGROUNDS = {
+  "바깥과 본문의 색이 다름": { css: `html{background:#334455}body{${NARROW};background:${PAPER}}`, ground: "dark" },
+  "html 과 body 를 함께 정하고 본문만 다시 정함": { css: `html,body{background:#334455}body{${NARROW};background:${PAPER}}`, ground: "dark" },
+  "html 의 그라데이션": { css: `html{background:linear-gradient(90deg,#fee,#eef)}body{${NARROW}}`, ground: "light", modes: ["move", "keep"] },
+  "좁은 본문의 그라데이션": { css: `body{${NARROW};background:linear-gradient(90deg,#400,#004)}`, ground: "dark", modes: ["keep"], colors: { bg: "#440000", text: "#ffffff" } },
+  "반투명": { css: "body{margin:0;background:rgba(0,0,0,.1)}", ground: "light", modes: ["keep"] },
+  "사진과 반투명 덮개": { css: `body{margin:0;color:#fff;background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.5)),${PHOTO}}`, ground: "dark", modes: ["move", "keep"], colors: { bg: "#111111", text: "#ffffff" } },
+  "클래스로 정한 html 의 색": { css: `.dark{background:#111;color:#eee}body{${NARROW}}`, html: ' class="dark"', ground: "dark" },
+  "style 속성으로 정한 html 의 색": { css: `body{${NARROW}}`, html: ' style="background:#111;color:#eee"', ground: "dark" },
+  "단추로 서서히 어두워짐": { css: `body{${NARROW};background:${PAPER};transition:background .2s}body.dark{background:${DARK}}`, press: "document.body.classList.toggle('dark')", ground: "dark", modes: ["move", "keep"] },
+  "className 을 통째로 바꿔 어두워짐": { css: `body{${NARROW};background:${PAPER}}body.dark{background:${DARK};color:#eee}`, press: "document.body.className='dark'", ground: "dark" },
+  "html 의 클래스로 어두워짐": { css: `html{background:${PAPER}}html.dark{background:${DARK}}body{${NARROW}}`, press: toDark, ground: "dark" },
+  "아무 데나 붙는 클래스로 html 이 어두워짐": { css: `html{background:${PAPER};color:#111}.dark{background:${DARK};color:#eee}body{${NARROW}}`, press: toDark, ground: "dark" },
+  "변수로 어두워짐": { css: `:root{--c:${PAPER}}:root[data-theme=dark]{--c:${DARK}}body{${NARROW};background:var(--c)}`, press: "document.documentElement.dataset.theme='dark'", ground: "dark", modes: ["move", "keep"] },
+  "원본이 스스로 바꾼 data-theme": { css: `:root{--c:${PAPER}}[data-theme=sepia]{--c:#e0c090}body{${NARROW};background:var(--c)}`, press: "document.documentElement.dataset.theme='sepia';document.getElementById('check').click()", ground: "sepia", modes: ["keep"] },
+  "체크 상자로 어두워짐": { css: `body{${NARROW};background:${PAPER}}body:has(#check:checked){background:${DARK}}`, press: "document.getElementById('check').click()", ground: "dark" },
+  "어두워졌다가 배경 없는 화면으로 돌아옴": { css: `body{${NARROW}}body.dark{background:${DARK}}`, press: "document.body.classList.toggle('dark');setTimeout(()=>document.body.classList.toggle('dark'),100)", ground: "light" },
+  "어두운 화면에서만 정한 배경을 밝은 화면으로 봄": { css: `body{${NARROW}}@media (prefers-color-scheme:dark){body{background:${DARK};color:#eee}}`, ground: "light", colors: { bg: DARK, text: "#eeeeee" } },
+  "어두운 화면에서만 정한 배경을 어두운 화면으로 봄": { css: `body{${NARROW}}@media (prefers-color-scheme:dark){body{background:${DARK};color:#eee}}`, ground: "dark", isNight: true, modes: ["move", "keep"] },
+  "배경 없이 color-scheme 만 정함": { css: `:root{color-scheme:light dark}body{${NARROW}}`, ground: "dark", isNight: true, modes: ["move", "keep"] },
+};
+/** 본문 왼쪽 바깥·가운데·오른쪽 바깥에 칠해진 색과 본문의 글자색 */
+async function readGround(page) {
+  const { data } = await page.call("Page.captureScreenshot", { format: "png" });
+  return page.evaluate(async (png) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    const context = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }).getContext("2d");
+    context.drawImage(image, 0, 0);
+    const [left, center, right] = [20, image.width / 2, image.width - 30].map((x) => [...context.getImageData(x, 500, 1, 1).data].slice(0, 3));
+    return { 왼쪽: left, 가운데: center, 오른쪽: right, 글자: getComputedStyle(document.getElementById("ink")).color.match(/\d+/g).map(Number) };
+  }, data);
+}
+for (const [name, { css, html = "", press = "", ground, modes = ["move"], colors, isNight }] of Object.entries(BACKGROUNDS))
+  for (const mode of modes)
+    test(`${mode}: 배경 — ${name}`, { skip }, () =>
+      compare({ mode, colors, htmlAttrs: html, head: `<style>${css}</style>`, body: `<p id="ink">글</p><div style="height:1500px"></div><input type="checkbox" id="check"><i id="press" onclick="${press}"></i>` }, async (original, result) => {
+        for (const page of [original, result]) {
+          if (isNight) await page.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+          await page.evaluate(() => document.getElementById("press").click());
+        }
+        await result.wait(500);
+        const [before, after] = [await readGround(original), await readGround(result)];
+        for (const [place, color] of Object.entries(before)) color.forEach((c, i) => assert.ok(Math.abs(c - after[place][i]) <= 4, `${place}: 원본 ${color} → 결과 ${after[place]}`));
+        const common = await result.evaluate(() => {
+          const ink = getComputedStyle(document.querySelector("#hk-common-byline .title, .byline .title")).color;
+          return { theme: document.documentElement.dataset.theme, isLightInk: Number(ink.match(/\d+/)[0]) > 128 };
+        });
+        assert.deepEqual(common, { theme: ground, isLightInk: ground === "dark" });
+        assert.deepEqual(result.consoleErrors.filter((one) => /TypeError|ReferenceError/.test(one) && !/Failed to fetch/.test(one)), []);
+      }));
+
+test("옮기면 배경이 달라질 페이지만 덧붙이기로 정한다", { skip }, async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "hk-ground-"));
+  const inspect = async (css, i) => {
+    const folder = path.join(root, `page-${i}`);
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, "index.html"), `<!DOCTYPE html><title>원본</title><style>${css}</style><h1>제목</h1>`);
+    return (await promisify(execFile)(process.execPath, [path.join(SCRIPTS, "inspect_source.js"), folder])).stdout;
+  };
+  try {
+    const [paper, narrow, photo, wide] = await Promise.all([...["바깥과 본문의 색이 다름", "좁은 본문의 그라데이션", "사진과 반투명 덮개"].map((name) => BACKGROUNDS[name].css), "body{margin:0;background:linear-gradient(#400,#004)}"].map(inspect));
+    assert.match(paper, /#334455 \/ #ffffff/);
+    assert.match(paper, /move —/);
+    assert.match(narrow, /keep —/);
+    assert.match(photo, /#111111 \/ #ffffff/);
+    for (const one of [photo, wide]) assert.match(one, /move —/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
 
 /** 바이라인이 본문이 끝난 자리에 화면 폭으로 있고, 끝까지 내리면 모두 보이는가 */
 async function assertBylineBelow(page) {
