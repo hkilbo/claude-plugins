@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * text_image.js — 원본의 글자를 원본 글꼴 그대로 투명 배경 PNG 로 찍는다 (두 서체 밖의 글꼴이 꼭 필요한 제목용)
+ * text_image.js — 원본의 글자를 원본 글꼴 그대로 투명 배경 PNG 로 찍는다 (만든 사람의 컴퓨터에만 깔린 글꼴을 쓴 제목용)
  *
  *   node text_image.js <결과물 폴더> --selector "h1" [--out img/title.png] [--width 1440]
  *

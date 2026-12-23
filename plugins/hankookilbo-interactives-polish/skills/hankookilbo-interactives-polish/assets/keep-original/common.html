@@ -110,7 +110,6 @@ html[data-credits="end"] #hk-common-byline{padding-top:32px}
   const MIN_SCROLLER_HEIGHT_RATIO = 0.8;
   const LOADER_CLEAR_MS = 1000;
   const LIGHT_LUMINANCE = 0.179;
-  const WHITE = [255, 255, 255];
   const isCreditsManual = root.dataset.credits === "end";
   const wrapper = () => document.querySelector(".body-wrapper");
   function setCommon(attrs) {
@@ -229,6 +228,7 @@ html[data-credits="end"] #hk-common-byline{padding-top:32px}
     ctx.fillRect(0, 0, 1, 1);
     return [...ctx.getImageData(0, 0, 1, 1).data];
   }
+  const darkScreen = matchMedia("(prefers-color-scheme: dark)");
   function readBgColor(elements) {
     let seen = [0, 0, 0, 0];
     for (const el of elements) {
@@ -239,7 +239,11 @@ html[data-credits="end"] #hk-common-byline{padding-top:32px}
       seen = [r, g, b].map((c, i) => seen[i] + c * a * gap).concat(seen[3] + a * gap);
       if (seen[3] >= 0.999) break;
     }
-    return [0, 1, 2].map((i) => seen[i] + WHITE[i] * (1 - seen[3]));
+    const { colorScheme } = getComputedStyle(root);
+    const isDarkCanvas = colorScheme.includes("dark") && (!colorScheme.includes("light") || darkScreen.matches);
+    const hasImage = elements.some((el) => getComputedStyle(el).backgroundImage !== "none");
+    const under = toRgba((hasImage && getComputedStyle(root).getPropertyValue("--hk-page-bg").trim()) || (isDarkCanvas ? "#121212" : "#fff"));
+    return [0, 1, 2].map((i) => seen[i] + under[i] * (1 - seen[3]));
   }
   function isLight(rgb) {
     const [r, g, b] = rgb.map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
@@ -251,9 +255,13 @@ html[data-credits="end"] #hk-common-byline{padding-top:32px}
     const ownsThemeColor = themeColor && !themeColor.getAttribute("content");
     const watched = new Set();
     const elements = () => [wrapper(), document.body, root].filter(Boolean);
+    let written;
     const apply = () => {
-      const color = readBgColor(elements());
-      setCommon({ theme: isLight(color) ? "light" : "dark" });
+      if (root.dataset.theme !== written) return; // 원본이 스스로 data-theme 을 바꾸면 그 값을 따른다
+      const fixed = getComputedStyle(root).getPropertyValue("--hk-header-bg").trim();
+      const color = fixed ? toRgba(fixed).slice(0, 3) : readBgColor(elements());
+      written = isLight(color) ? "light" : "dark";
+      setCommon({ theme: written });
       if (ownsThemeColor) themeColor.setAttribute("content", `rgb(${color.map(Math.round).join(",")})`);
     };
     const observer = new MutationObserver(apply);
@@ -268,6 +276,8 @@ html[data-credits="end"] #hk-common-byline{padding-top:32px}
     };
     watch();
     whenLoaded(watch);
+    window.addEventListener("change", apply);
+    darkScreen.addEventListener("change", apply);
   }
   function removeLoader() {
     document.body.classList.remove("loading");

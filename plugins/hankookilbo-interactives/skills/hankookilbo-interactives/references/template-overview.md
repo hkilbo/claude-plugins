@@ -182,7 +182,7 @@ AI가 반드시 지켜야 한다.
 - 바이라인을 지우거나 `.body-wrapper` 밖으로 이동. 바이라인의 공유 3종·저작권 문구 삭제·변경.
 - 자체 헤더(구 ArticleBar 등) 추가, `<interactive-header>` 숨김·이동. 헤더는 임베드 스크립트가 붙이는 것 하나만 쓴다.
 - 카카오 SDK v1(`developers.kakao.com/sdk/js/kakao.min.js`) 로드, `Kakao.Link` 호출. 인터랙티브 헤더의 v2와 충돌해 공유가 깨진다.
-- 폰트 파일(woff/woff2/ttf/otf/eot)을 프로젝트에 두는 것, `@font-face` 직접 선언. 웹폰트는 `hk_fonts.css`(CDN)만 쓴다.
+- 폰트 파일(woff/woff2/ttf/otf/eot)을 프로젝트에 두는 것, `@font-face` 직접 선언. 웹폰트는 `hk_fonts.css`(CDN)만 쓴다. 이미 만든 페이지를 옮긴 경우는 예외다 (`theming.md`).
 - 임베드 CDN을 `assets-dev.`·`assets-stg.` 주소로 쓰는 것. 운영 주소 `assets.hankookilbo.com`만 쓴다.
 
 ## 6. 보기 · 검사 · 올리기
@@ -209,7 +209,7 @@ AI가 반드시 지켜야 한다.
 | 메타 일치 | 주소 / 기사 키 / 제목·설명이 2장 표대로 서로 같은지, 템플릿 자리 값이 남았는지 |
 | 공통영역 | `<html data-*>` 초기값, 공통 블록 두 개와 `<ul class="share-tools">`가 원본과 같은지(다르면 경고), `data-credits="end"`인데 `showCredits(` 호출이 없는지, 배경 단색, `window` 스크롤 사용(경고) |
 | 파일 | 폴더 이름과 주소가 같은지, 없는 파일·대소문자가 다른 파일 참조, `/`로 시작하는 경로, `http://` 자료, 올릴 수 없는 파일(`.py`·`.php`·`.sh` 등), 2,000개 초과. `alt` 없는 사진과 2MB 넘는 사진은 경고 |
-| 폰트·용량 | 폰트 파일·`@font-face`·외부 글꼴 링크 없음, 50MB 이하(10MB 초과는 경고) |
+| 폰트·용량 | 폰트 파일·`@font-face`·외부 글꼴 링크 없음(이미 만든 페이지를 옮긴 경우는 개수만 알림), 50MB 이하(10MB 초과는 경고) |
 | 공유 이미지 | `share.jpg` 1200×630, `share_kakao.jpg` 800×800, 둘 다 JPG |
 
 기사 키는 세 곳이 서로 다르면 실패, 자리 값(`A0000000000000000000`)이거나 형식이 `A`+19자리가 아니면 경고다. 미발급이면 자리 값으로 두고 `brief.md`에 남긴다.

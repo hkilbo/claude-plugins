@@ -33,11 +33,14 @@
 | `--sticky-top` | 화면 맨 위에 붙이는 sticky 요소의 `top` |
 
 - **바꾸는 법**: 블록 안의 값을 고치지 않는다. "프로젝트 스타일" `<style>`의 `:root`에서 같은 이름으로 덮어쓴다. 템플릿에 `--bg-base`·`--font-col-base` 두 줄이 예시로 들어 있다.
+- **예외**: `hankookilbo-interactives-polish`로 옮긴 페이지(`<style id="source-reset">`이 있다)는 이 두 값이 원본의 배경을 저절로 따라간다. 여기서 덮어쓰지 말고 본문의 배경 규칙을 고친다.
 - 프로젝트 전용 값(본문 폭, 강조색 등)도 같은 `:root`에 변수로 둔다. 예: `--story-box-max-width: 640px`.
 - `--gnb-h`·`--screen-h`·`--sticky-top`은 덮어쓰지 않는다. 헤더 높이와 맞춘 값이다.
 - 모바일 분기는 `@media (max-width:800px)` 하나만 쓴다(공통 블록에는 없으므로 프로젝트 스타일에 직접 쓴다). `768px` 같은 임의 값을 새로 만들지 않는다.
 
 ## 웹폰트 — 사내 CDN
+
+> 새로 만드는 페이지의 규칙이다. `hankookilbo-interactives-polish`로 옮긴 페이지(`<style id="source-reset">` 또는 `<style id="hk-keep-css">`가 있다)는 원본의 글꼴을 그대로 쓴다.
 
 폰트 파일을 프로젝트에 두지 않는다. 템플릿 `<head>`가 사내 CDN의 `https://assets.hankookilbo.com/fonts/hk_fonts.css`를 링크하고, 아래 서체가 제공된다.
 

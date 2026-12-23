@@ -6,7 +6,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { scanTags, readText, TEMPLATE, KEEP_PARTS, ICON_FONT, isTextFontUrl } = require("./shared.js");
+const { scanTags, readText, TEMPLATE, KEEP_PARTS } = require("./shared.js");
 
 const TEXT_FILE = /\.(html?|css|m?js|json)$/i;
 const ASSET_EXT = "jpe?g|png|webp|gif|svg|avif|ico|mp4|webm|mov|mp3|m4a|wav|ogg|json|geojson|topojson|csv|tsv|txt|vtt|srt|css|m?js|wasm|glb|gltf|bin|hdr|woff2?|ttf|otf|eot";
@@ -94,11 +94,13 @@ function fixRef(ref, { resolve, fromDir = "", onUse = () => {}, isModule = false
 function fixRefs(text, options) {
   const fixOne = (ref) => fixRef(ref, options);
   const REF = new RegExp(`(["'\`(])([^"'\`()<>\\n{}]*?\\.(?:${ASSET_EXT})(?:[?#][^"'\`()<>\\s]*)?)(?=\\\\?["'\`)])`, "gi"); // 문자열 안의 \" 도 끝으로 본다
+  const PAREN_REF = new RegExp(`(["'\`])([^"'\`<>\\n{}()]*\\([^"'\`<>\\n{}]*\\.(?:${ASSET_EXT})(?:[?#][^"'\`<>\\s]*)?)(?=\\\\?\\1)`, "gi"); // "사진 (1).jpg"
   return text
     .replace(/(\bsrcset\s*=\s*["'])([^"']*)/gi, (_, head, set) => head + set.split(/(?<=\s[\d.]+[wx])\s*,\s*|,\s+/).map((part) => part.trim().replace(/^(.*?)(\s+[\d.]+[wx])?$/, (_m, ref, size = "") => fixOne(ref) + size)).join(", "))
     .replace(/(\s(?:src|href|poster|data-src)=)([^\s"'>]+)/gi, (_, head, ref) => head + fixOne(ref)) // 따옴표 없는 속성
     .replace(/(url\(\s*(?:&quot;|&#39;)?)([^"'()<>&]+?)(?=(?:&quot;|&#39;)?\s*\))/gi, (_, head, ref) => head + fixOne(ref))
-    .replace(REF, (_, quote, ref) => quote + fixOne(ref));
+    .replace(REF, (_, quote, ref) => quote + fixOne(ref))
+    .replace(PAREN_REF, (_, quote, ref) => quote + fixOne(ref));
 }
 
 /** JS 파일의 import·export 문과 new URL(…, import.meta.url) — 페이지가 아니라 그 파일의 폴더가 기준이다 */
@@ -150,35 +152,7 @@ const fixBuildBase = (js, fromDir = "") => {
   return fixed.replace(/(\bfunction\s*[\w$]*\s*\(\s*([\w$]+)\s*\)\s*\{\s*return)\s*(["'`])\/\3(?=\s*\+\s*\2\s*;?\s*\})/g, `$1 new URL("${toRoot}",import.meta.url).href`);
 };
 
-const SERIF = /batang|myeongjo|myungjo|명조|바탕|궁서|gungsuh|georgia|times|playfair|garamond|merriweather|\blora\b|(^|[^-])\bserif\b/i;
-/** font-family 값 → 한국일보 서체 변수. 아이콘 글꼴·상속·고정폭·다른 변수는 그대로 둔다 (변수는 선언한 자리에서 바뀐다) */
-function mapFontFamily(value) {
-  const v = value.trim();
-  if (/^(inherit|initial|unset|revert)$|^var\(|(^|,)\s*(ui-)?monospace$/i.test(v) || ICON_FONT.test(v)) return value;
-  const first = v.split(",")[0];
-  return SERIF.test(first) || (/(^|,)\s*serif\s*$/i.test(v) && !/gothic|sans/i.test(first)) ? "var(--font-serif)" : "var(--font-base)";
-}
-const isFontList = (name, value) => /(^|,)\s*(sans-serif|serif|cursive|fantasy|system-ui|ui-sans-serif|ui-serif)\s*$/i.test(value) || (/font|serif|sans/i.test(name) && /^\s*["'][^"']+["']\s*(,|$)/.test(value));
-
-/** 글꼴 규칙: 외부 글꼴 @import 와 @font-face 를 빼고, 글꼴 이름을 두 서체로 바꾼다 (font-family, font 줄임꼴, 글꼴이 든 CSS 변수) */
-const fixFonts = (css) =>
-  css
-    .replace(/@import\s+(url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\s*\)|"[^"]*"|'[^']*')[^;]*;/gi, (all, url) => (isTextFontUrl(url) ? "" : all)) // 주소 안의 세미콜론(wght@400;700)에 주의
-    .replace(/@font-face\s*\{[^}]*\}/gi, (all) => (ICON_FONT.test(all) ? all : ""))
-    .replace(/(--[\w-]+)(\s*:\s*)([^;{}!]+)/g, (all, name, colon, value) => (isFontList(name, value) ? name + colon + mapFontFamily(value) : all))
-    .replace(/(font-family\s*:\s*)([^;}!]+)/gi, (_, head, value) => head + mapFontFamily(value))
-    .replace(/((?:^|[;{\s])font\s*:\s*[^;{}]*?\d(?:px|r?em|vw|vh|pt|%)(?:\s*\/\s*[\d.]+[\w%]*)?\s+)([^;{}!]+)/gi, (_, head, value) => head + mapFontFamily(value));
-
-/** 템플릿이 쓰는 CSS 변수 이름(--font-serif, --gnb-h …). 원본에 같은 이름이 있으면 서로 덮어쓴다 */
-const TEMPLATE_VARS = new Set([TEMPLATE, KEEP_PARTS].flatMap((file) => [.../<style id="hk-(?:common|keep)-css">[\s\S]*?<\/style>/.exec(readText(file))[0].matchAll(/--([\w-]+)\s*:/g)].map((m) => m[1])));
-
-/** 원본이 선언한 변수 가운데 템플릿과 이름이 겹치는 것을 --page-… 로 바꾸는 함수 */
-function makeVarRenamer(texts) {
-  const clashes = [...TEMPLATE_VARS].filter((name) => texts.some((t) => new RegExp(`--${name}(?:\\s*:|["'\`])`).test(t)));
-  const rename = clashes.length ? (text) => text.replace(new RegExp(`--(${clashes.join("|")})(?![\\w-])`, "g"), "--page-$1") : (text) => text;
-  return { clashes, rename };
-}
-
+/** 괄호 밖의 쉼표로 나눈다 — 선택자, 글꼴 목록, @font-face 의 src */
 const splitSelectors = (list) => {
   const parts = [""];
   let depth = 0;
@@ -190,6 +164,75 @@ const splitSelectors = (list) => {
   }
   return parts;
 };
+
+/**
+ * 글꼴 규칙: 원본의 글꼴을 그대로 쓴다. Pretendard 만 한국일보 기본 글꼴(hk_fonts.css)로 잇는다.
+ * 글꼴을 정하지 않은 글에는 prepare.js 가 기본 글꼴을 깔아 둔다
+ */
+// 이름이 꼭 Pretendard 인 것만. Pretendard JP·GOV·Std 나 굵기가 이름에 든 Pretendard-Bold 는 다른 글꼴이라 원본 것을 쓴다
+const PRETENDARD_NAME = "Pretendard(?:[ -]?(?:Variable|Regular))?";
+const PRETENDARD = new RegExp(`url\\([^)]*\\)|(?<name>(["'])${PRETENDARD_NAME}\\2|(?<![\\p{L}\\d_"'-])${PRETENDARD_NAME})(?=\\s*(?:[,;)!}]|/\\*|$))`, "giu");
+const PRETENDARD_CSS = /^(?:https?:)?\/\/(?!.*\/combine\/).*\/pretendard(?!(?:variable)?-?(?:jp|gov|std))[\w.-]*\.css/i;
+/** 스크립트나 자료가 직접 부르는 이름인가 (캔버스, 압축된 React, Lottie). 이름을 바꿔 줄 수 없으므로 원본의 선언을 남겨야 한다 */
+const NAMES_PRETENDARD = /\bPretendard(?! Variable\b)/i;
+
+/** 글꼴 목록에서 Pretendard 의 이름만 hk_fonts.css 가 주는 이름으로 바꾼다 */
+const mapFontFamily = (value) => value.replace(PRETENDARD, (all, ...rest) => (rest.at(-1).name ? "'Pretendard Variable'" : all));
+
+const URL_REF = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)/gi;
+/** @font-face 하나. 원본 폴더에 없는 파일은 주소를 빼고, 남는 주소가 없으면 선언을 뺀다 */
+function fixFontFace(rule, { resolve, fromDir = "", keepPretendard, onMissing = () => {} }) {
+  const read = (name) => new RegExp(`(?<![\\w-])${name}\\s*:\\s*([^;}]+)`, "i").exec(rule)?.[1].trim() ?? "";
+  const family = read("font-family");
+  if (!keepPretendard && mapFontFamily(family) === "'Pretendard Variable'") return "";
+  const isMissing = (text) =>
+    [...text.matchAll(URL_REF)].some(([, a, b, c]) => {
+      const ref = a ?? b ?? c;
+      const isOutside = path.posix.join(fromDir, ref).startsWith("../"); // 원본 폴더 밖은 볼 수 없다. 두면 self_check.js 가 없는 파일로 알린다
+      return !/^(?:data:|blob:|https?:|\/\/)/i.test(ref) && !isOutside && !resolve(ref, fromDir);
+    });
+  if (!resolve || !isMissing(rule)) return rule;
+  let hasSource = false;
+  const fixed = rule.replace(/(?<![\w-])(src\s*:\s*)((?:url\((?:"[^"]*"|'[^']*'|[^)]*)\)|[^;}])+)(;?)/gi, (_, head, value, close) => {
+    const left = splitSelectors(value).filter((one) => !isMissing(one)).join(",").trim();
+    hasSource ||= /url\(/i.test(left);
+    return left && head + left + close;
+  });
+  if (hasSource) return fixed;
+  const weight = read("font-weight");
+  onMissing(family.replace(/["']/g, "") + (weight && ` (굵기 ${weight})`));
+  return "";
+}
+
+// 주석·이스케이프(\")·문자열·주소는 건너뛰고 @import, @font-face, 글꼴을 정하는 선언(변수 포함)만 찾는다
+const FONT_RULES = new RegExp(
+  [
+    String.raw`\/\*[\s\S]*?\*\/`,
+    String.raw`\\[\s\S]`,
+    String.raw`(?<load>@import\s*(?:url\(\s*)?["']?(?<url>[^"')\s]+)[^;{}]*(?:;|$))`,
+    String.raw`(?<face>@font-face\s*\{[^}]*\})`,
+    String.raw`(?<![\w-])(?<head>(?:font|font-family|--[^\s:;{}()"'\\]+)\s*:)(?<value>(?:"[^"]*"|'[^']*'|[^;{}!"']+)+)`,
+    String.raw`"[^"\\\n]*(?:\\[\s\S][^"\\\n]*)*"|'[^'\\\n]*(?:\\[\s\S][^'\\\n]*)*'`,
+    String.raw`url\(\s*[^"'\s)][^)]*\)`,
+  ].join("|"),
+  "gi",
+);
+const fixFonts = (css, options = {}) =>
+  css.replace(FONT_RULES, (all, ...rest) => {
+    const { load, url, face, head, value } = rest.at(-1);
+    if (load) return PRETENDARD_CSS.test(url) && !options.keepPretendard ? "" : all;
+    return face ? fixFontFace(face, options) : head ? head + mapFontFamily(value) : all;
+  });
+
+/** 템플릿이 쓰는 CSS 변수 이름(--font-serif, --gnb-h …). 원본에 같은 이름이 있으면 서로 덮어쓴다 */
+const TEMPLATE_VARS = new Set([TEMPLATE, KEEP_PARTS].flatMap((file) => [.../<style id="hk-(?:common|keep)-css">[\s\S]*?<\/style>/.exec(readText(file))[0].matchAll(/--([\w-]+)\s*:/g)].map((m) => m[1])));
+
+/** 원본이 선언한 변수 가운데 템플릿과 이름이 겹치는 것을 --page-… 로 바꾸는 함수 */
+function makeVarRenamer(texts) {
+  const clashes = [...TEMPLATE_VARS].filter((name) => texts.some((t) => new RegExp(`--${name}(?:\\s*:|["'\`])`).test(t)));
+  const rename = clashes.length ? (text) => text.replace(new RegExp(`--(${clashes.join("|")})(?![\\w-])`, "g"), "--page-$1") : (text) => text;
+  return { clashes, rename };
+}
 
 /** 요소 이름만으로 쓴 규칙(button, h2 …)과 바이라인과 겹치는 클래스. 공통 바이라인까지 번지는 것들이다 */
 const LEAKY = /^(?:[a-z][\w-]*|\.(?:title|copy|post-date|share-tools|byline))(?![\w-])/i;
@@ -211,6 +254,8 @@ function mapSelector(selector) {
       const outer = before && `${before.replace(/[\s>]+$/, "")} `;
       return rest ? `${outer}div:where(.source-body)${mods} ${rest}` : `${outer}.source-body${mods}`;
     }
+    const [, page, all] = /^((?:html|:root)(?![\w-])[^\s>+~]*\s+)(\*[\s\S]*)$/i.exec(one) ?? [];
+    if (all) return `${page}:where(main) ${all}`; // 우선순위가 오르면 뒤에 정한 h1 의 글꼴을 덮는다
     if (/^(html|:root)(?![\w-])/i.test(one)) return one;
     if (/^(\*|::?(before|after|selection))/i.test(one)) return `main ${one}`; // 템플릿의 h1·p 초기화보다 앞서야 한다
     return LEAKY.test(one) ? `:where(.source-body) ${one}` : one;
@@ -229,7 +274,8 @@ function toWrapper(selector) {
 
 /**
  * html·body 규칙 옮기기. 템플릿에서는 .body-wrapper 가 스크롤하고 .source-body 가 배경과 글자색을 맡으므로
- * 스크롤에 관한 것과 스크롤 잠금은 .body-wrapper 로, html 의 배경·글자색은 .source-body 로 보내고, 템플릿이 정하는 높이는 뺀다
+ * 스크롤에 관한 것과 스크롤 잠금은 .body-wrapper 로, html 의 글꼴은 .source-body 로, html 의 배경은 본문 양옆까지 깔리게
+ * 바깥의 <main> 으로 보내고, 템플릿이 정하는 높이는 뺀다
  */
 function mapPageRule(selectors, rule) {
   const close = rule.endsWith("}") ? "}" : "";
@@ -246,7 +292,10 @@ function mapPageRule(selectors, rule) {
   };
   const { left, taken } = take(inner, "overflow(?:-[xy])?|height|position|scroll-behavior|scroll-snap-type|scroll-padding(?:-top)?");
   const kept = left.replace(/(min-height\s*:\s*)100(?:[dsl]?vh|%)/gi, "$1var(--screen-h)");
-  const forHtml = take(kept, "background(?:-[a-z]+)*|color|font-family");
+  const moved = "background(?:-[a-z]+)*|font-family"; // 글자색은 <html> 에 두면 본문까지 물려받는다
+  // font 줄임꼴은 rem 의 기준이라 <html> 에도 남긴다. 본문 상자에서는 글꼴 이름만 쓰고 크기·굵기는 <html> 에서 물려받는다
+  const onlyFamily = ["size", "weight", "style"].map((name) => [`font-${name}`, "inherit"]).concat([["line-height", "inherit"]]);
+  const forHtml = { left: take(kept, moved).left, taken: take(kept, `${moved}|font`).taken.flatMap((one) => (one[0] === "font" ? [one, ...onlyFamily] : [one])) };
   const isBody = (one) => BODY.test(one.trim());
   const groups = [];
   const add = (list, text) => {
@@ -262,9 +311,12 @@ function mapPageRule(selectors, rule) {
   add(selectors.filter((one) => !isPageRule(one)), inner);
   const tidy = (declarations) => declarations.map((d) => d.join(":")).join(";");
   const extra = [];
-  // html.dark 처럼 상태가 붙은 것은 그 상태일 때만. 우선순위는 0 으로 두어 원본의 body 배경이 이긴다
+  // html.dark 처럼 상태가 붙은 것은 그 상태일 때만. 우선순위는 0 으로 두어 원본의 body 글꼴이 이긴다
   const onBody = htmls.map((one) => (/^(html|:root)$/i.test(one.trim()) ? ":where(.source-body)" : `:where(${one.trim()} .source-body)`));
-  if (forHtml.taken.length && htmls.length && !bodies.length) extra.push(`${[...new Set(onBody)].join(",")}{${tidy(forHtml.taken)}}`);
+  const isBackground = ([name]) => name.startsWith("background");
+  const [backgrounds, texts] = [forHtml.taken.filter(isBackground), forHtml.taken.filter((one) => !isBackground(one))];
+  if (backgrounds.length && htmls.length) extra.push(`${[...new Set(htmls.map((one) => `${one.trim()} .body-wrapper > main`))].join(",")}{${tidy(backgrounds)}}`);
+  if (texts.length && htmls.length && !bodies.length) extra.push(`${[...new Set(onBody)].join(",")}{${tidy(texts)}}`);
   const scrolls = taken.filter(([name]) => name.startsWith("scroll-"));
   if (scrolls.length) extra.push(`${[...new Set(pages.map(toWrapper))].join(",")}{${tidy(scrolls)}}`);
   const locks = taken.filter(([name]) => name.startsWith("overflow"));
@@ -279,6 +331,7 @@ function moveCss(css) {
   let at = 0;
   const skipTo = (i) => {
     // 주석·따옴표는 건너뛰고 다음 글자 위치를 준다
+    if (css[i] === "\\") return i + 2; // .content-\[\"\"\]
     if (css.startsWith("/*", i)) return (css.indexOf("*/", i + 2) + 1 || css.length) + 1;
     if (css[i] === '"' || css[i] === "'") {
       let end = i + 1;
@@ -318,21 +371,98 @@ function moveCss(css) {
  * 템플릿의 초기화(여백·글머리표·링크 밑줄 …)를 본문 안에서만 브라우저 기본값으로 되돌린다. 원본 스타일은 이 뒤에 온다.
  * isolation 은 z-index:-1 로 깐 배경(캔버스·그라데이션 층)이 본문 배경 뒤로 숨지 않게, 바이라인의 z-index 는 원본의 팝업 아래에 있게 한다
  */
-const RESTORE_CSS = `:where(.source-body){box-sizing:revert;display:flow-root;min-height:var(--screen-h);margin:8px;isolation:isolate;scroll-margin-top:var(--gnb-h)}
+/** 한국일보 헤더·추천 카드·바이라인은 원본이 !important 로 글꼴을 정해도 기본 글꼴로 */
+const HK_PARTS = ":is(interactive-header,interactive-recommend,#hk-common-byline,.byline:has(> .share-tools))";
+const HK_FONT = `${HK_PARTS},${HK_PARTS} :not(svg,svg *){font-family:var(--font-base) !important}`;
+
+const RESTORE_CSS = `${HK_FONT}
+:where(.source-body){box-sizing:revert;display:flow-root;min-height:var(--screen-h);margin:8px;isolation:isolate;scroll-margin-top:var(--gnb-h)}
+.body-wrapper > main{display:flow-root}
+body{color:inherit}
 .body-wrapper > .byline{z-index:-1}
 :where(.source-body) *{box-sizing:revert}
 :where(.source-body) :is(h1,h2,h3,h4,h5,h6,p,ul,ol){margin:revert;padding:revert;list-style:revert}
 :where(.source-body) a{color:revert;text-decoration:revert}
-:where(.source-body) :is(input,button,select){font:revert;font-family:inherit;cursor:revert}
+:where(.source-body) :is(input,button,select){font:revert;cursor:revert}
+:where(.source-body) :is(input,button,select,textarea){font-family:var(--font-base)}
 :where(.source-body) label{cursor:revert}
 :where(.source-body) img{max-width:revert}
 :where(.source-body) .hidden{position:revert;width:revert;height:revert;overflow:revert;clip:revert}`;
 
+/**
+ * 브라우저 안에서 실행: 화면 바탕에 깔리는 색과 그 위에서 읽히는 글자색.
+ * 브라우저는 <html> 에 배경이 있으면 그것을, 없으면 <body> 의 배경을 화면 전체에 칠한다. boxes 는 그 차례이고 마지막이 본문이다
+ */
+function readPageColors(boxes = [document.documentElement, document.body]) {
+  const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const read = (color, under) => {
+    context.clearRect(0, 0, 1, 1);
+    for (const one of [under, color].filter(Boolean)) {
+      context.fillStyle = one;
+      context.fillRect(0, 0, 1, 1);
+    }
+    return [...context.getImageData(0, 0, 1, 1).data];
+  };
+  const lightness = (rgb) => rgb.map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0.05);
+  const isReadable = (one, other) => Math.max(lightness(one), lightness(other)) / Math.min(lightness(one), lightness(other)) >= 4.5;
+  const isBright = (rgb) => lightness(rgb) > 0.23;
+  const styles = boxes.map((el) => getComputedStyle(el));
+  const alphaOf = (style) => read(style.backgroundColor)[3] / 255;
+  const box = styles.findIndex((style) => style.backgroundImage !== "none" || alphaOf(style));
+  const image = box < 0 || styles[box].backgroundImage === "none" ? "" : styles[box].backgroundImage;
+  const alpha = box < 0 ? 0 : alphaOf(styles[box]);
+  const first = /\b(?:rgba?|hsla?|okl(?:ab|ch)|l(?:ab|ch)|color)\([^()]*\)/.exec(image)?.[0];
+  let bg = read(alpha ? styles[box].backgroundColor : first, "#fff").slice(0, 3);
+  const text = read(styles.at(-1).color, "#fff").slice(0, 3);
+  // 사진이나 반투명 덮개만 있으면 색을 알 수 없다. 글자가 읽히지 않는 색이면 글자색을 믿고 반대로 본다
+  const isGuess = image && !alpha && (!first || read(first)[3] < 255);
+  if (isGuess && !isReadable(bg, text)) bg = isBright(text) ? [17, 17, 17] : [255, 255, 255];
+  const hex = (rgb) => "#" + rgb.map((c) => c.toString(16).padStart(2, "0")).join("");
+  return {
+    box, // 배경을 정한 상자의 차례. 아무도 정하지 않았으면 -1
+    bg: hex(bg),
+    text: isReadable(bg, text) ? hex(text) : isBright(bg) ? "#111111" : "#ffffff",
+    hasColor: alpha > 0,
+    hasImage: image !== "",
+    isSeeThrough: alpha ? alpha < 1 : !image.includes("url(") && /rgba\(|\/ [\d.]+%?\)/.test(image),
+  };
+}
+
 /** 옮긴 스크립트가 쓰는 이름. 문자열이나 onclick="…" 안에서도 깨지지 않게 따옴표 없는 짧은 이름으로 바꿔 넣는다 */
 const PAGE_BRIDGE = `window.hkPage = {
   get scroller() { return document.querySelector(".body-wrapper"); }, // 스크롤하는 상자
-  get body() { return document.querySelector(".source-body"); }, // 원본의 body
-};`;
+  get body() { return document.querySelector(".body-wrapper > main > :first-child"); }, // 원본의 body
+};
+// 헤더 자리·본문 양옆·바이라인의 바탕을 원본의 배경색에 맞춘다. 어두운 화면 단추처럼 나중에 바뀌는 색도 따라간다
+(() => {
+  const root = document.documentElement;
+  ${readPageColors}
+  document.addEventListener("DOMContentLoaded", () => {
+    const { body } = hkPage;
+    const main = body.parentElement;
+    const apply = () => {
+      if (!body.classList.contains("source-body")) body.classList.add("source-body"); // className = "dark" 처럼 통째로 바꿨을 때
+      const { box, bg, text, hasColor } = readPageColors([root, main, body]);
+      // <html> 에 직접 붙은 배경(클래스·스크립트)은 템플릿에 가려지므로 <main> 에 칠한다
+      const own = getComputedStyle(root);
+      for (const name of ["Color", "Image", "Size", "Position", "Repeat", "Attachment"]) main.style["background" + name] = box === 0 ? own["background" + name] : "";
+      // 배경을 정하지 않았으면 브라우저의 바탕색, 그라데이션·사진뿐이면 project-style 에 적어 둔 색
+      const colors = box < 0 ? ["Canvas", "CanvasText"] : hasColor ? [bg, text] : ["", ""];
+      ["--bg-base", "--font-col-base"].forEach((name, i) => root.style.getPropertyValue(name) === colors[i] || root.style.setProperty(name, colors[i]));
+    };
+    apply();
+    const observer = new MutationObserver(apply);
+    for (const el of [root, body]) {
+      observer.observe(el, { attributes: true });
+      el.addEventListener("transitionend", (event) => event.target === el && apply());
+    }
+    for (const type of ["load", "resize", "change"]) addEventListener(type, apply);
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      root.style.removeProperty("--bg-base"); // 이름이 같아도(Canvas) 색은 바뀌었으므로 다시 적어 헤더에 알린다
+      apply();
+    });
+  });
+})();`;
 const SCROLLER = "hkPage.scroller";
 const SOURCE_BODY = "hkPage.body";
 
@@ -418,6 +548,8 @@ function chooseMode(code, seen) {
   if (scrollLib) reasons.push(`창 스크롤에 맞춘 라이브러리를 씁니다 (${scrollLib})`);
   if (/@tailwindcss\/browser|tailwindcss@4/i.test(libs) || code.css.some((c) => /@layer\s+[\w-]+\s*\{/.test(c.text))) reasons.push("스타일을 층(@layer)으로 나눈 페이지라 템플릿의 기본 스타일에 밀립니다 (Tailwind 4 등)");
   if (/cdn\.tailwindcss\.com/i.test(libs) || /type=["']text\/tailwindcss["']/i.test(code.html)) reasons.push("스타일을 클래스 이름으로 만들어 내는 페이지입니다 (Tailwind CDN)");
+  if (code.css.some((c) => /(?:^|[\s,{}]|html|:root)\[\s*data-theme\b/.test(c.text))) reasons.push("<html data-theme> 으로 화면 색을 바꿉니다. 템플릿이 헤더 색을 같은 이름으로 적어 원본의 값을 덮습니다");
+  if (seen?.isBackgroundWider) reasons.push("배경이 본문 밖까지 번지거나 비칩니다. 옮기면 양옆이나 바탕의 색이 달라집니다 (좁은 본문에 깐 그라데이션·무늬, 반투명 배경)");
   const own = code.js.filter((s) => !LIBRARY_FILE.test(s.name));
   const lines = own.filter((s) => !isMinified(s.text)).reduce((sum, s) => sum + s.text.split("\n").filter((l) => l.trim()).length, 0);
   if (lines > LONG_SCRIPT_LINES) reasons.push(`직접 쓴 스크립트가 깁니다 (${lines}줄)`);
@@ -428,5 +560,5 @@ function chooseMode(code, seen) {
 
 module.exports = {
   TEXT_FILE, FONT_FILE, NOT_PAGE_FILE, LIBRARY_FILE, FOREIGN_SCRIPT, listSource, listResults, findEntries, isTemplatePage, makeResolver, fixRef, fixRefs, fixImports, findComposedPaths, matchesComposed, fixBuildBase,
-  fixFonts, makeVarRenamer, moveCss, moveJs, definesDollar, RESTORE_CSS, PAGE_BRIDGE, isMinified, readCode, chooseMode,
+  fixFonts, mapFontFamily, PRETENDARD_CSS, NAMES_PRETENDARD, makeVarRenamer, moveCss, moveJs, definesDollar, RESTORE_CSS, HK_FONT, PAGE_BRIDGE, readPageColors, isMinified, readCode, chooseMode,
 };

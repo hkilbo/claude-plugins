@@ -60,7 +60,7 @@ function readLayout() {
     underGnb: under ? nameOf(under) : null,
     isUnderGnbClear: !under || grounds.includes(under),
     bgImages: grounds.filter((el) => getComputedStyle(el).backgroundImage !== "none").map(nameOf),
-    hasBgColor: grounds.some((el) => !/^transparent$|, 0\)$/.test(getComputedStyle(el).backgroundColor)),
+    hasBgColor: getComputedStyle(root).getPropertyValue("--hk-page-bg") !== "" || grounds.some((el) => !/^transparent$|, 0\)$/.test(getComputedStyle(el).backgroundColor)),
     recommendMounted: Boolean(document.querySelector("interactive-recommend")),
   };
 }
@@ -68,9 +68,9 @@ function readLayout() {
 async function readFonts(expected) {
   await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 8000))]);
   const faces = [...document.fonts].map((f) => ({ family: f.family.replace(/^["']|["']$/g, ""), status: f.status }));
-  return expected.map((family) => {
+  return [...new Set([...expected, ...faces.map((f) => f.family)])].map((family) => {
     const mine = faces.filter((f) => f.family === family);
-    return { family, declared: mine.length > 0, loaded: mine.some((f) => f.status === "loaded"), error: mine.some((f) => f.status === "error") };
+    return { family, isOriginal: !expected.includes(family), declared: mine.length > 0, loaded: mine.some((f) => f.status === "loaded"), error: mine.some((f) => f.status === "error") };
   });
 }
 
@@ -194,7 +194,7 @@ async function main() {
     judge(Math.abs(layout.padTop - layout.gnbH) < 1, `첫 요소가 헤더 아래에서 시작 (여백 ${layout.padTop}px / 헤더 ${layout.gnbH}px)`, layout.isKeep ? "body 위 여백이 헤더 높이와 다릅니다. 원본 CSS 가 덮어쓰고 있는지 확인하세요" : "hk-common-css 블록의 --gnb-h·.body-wrapper padding 을 확인하세요");
     judge(layout.isUnderGnbClear, `헤더 뒤가 비어 있음 (${layout.underGnb})`, "헤더 자리를 덮는 요소가 있습니다. top: var(--gnb-h) 부터 시작하게 하세요");
   }
-  judge(!layout.bgImages.length || (layout.isKeep && layout.hasBgColor), layout.bgImages.length ? "배경에 그라데이션·이미지가 있고 기준 색도 있음 — 헤더 로고가 잘 보이는지 화면으로 확인" : "배경 단색", `${layout.bgImages.join(", ")} 에 배경 이미지·그라데이션이 있습니다. ${layout.isKeep ? "project-style 에 html { background-color: <첫 화면 색> } 을 넣으세요" : "안쪽 요소로 옮기세요"}`);
+  judge(!layout.bgImages.length || (layout.isKeep && layout.hasBgColor), layout.bgImages.length ? "배경에 그라데이션·이미지가 있고 기준 색도 있음 — 헤더 로고가 잘 보이는지 화면으로 확인" : "배경 단색", `${layout.bgImages.join(", ")} 에 배경 이미지·그라데이션이 있습니다. ${layout.isKeep ? "project-style 에 :root { --hk-page-bg: <첫 화면 색> } 을 넣으세요" : "안쪽 요소로 옮기세요"}`);
   // 본문이 짧으면 400px 을 내리기 전에 바이라인에 닿아 헤더가 다시 나온다 (정상)
   const isTooShort = gnbSteps?.some(({ state, y }, i) => state === "credits" || Math.abs(y - GNB_STEPS[i][0]) > 1);
   if (isTooShort) judge(gnbSteps.at(-1).gnb === "transparent", "본문이 짧아 헤더 숨김은 건너뜀, 맨 위로 돌아오면 투명", "hk-common-js 블록을 확인하세요");
@@ -206,7 +206,8 @@ async function main() {
   } else judge(end.state !== "credits", '크레딧(data-credits="end")이 미리 뜨지 않음 — 마지막 화면은 직접 눌러 확인하세요', "끝까지 내리는 것만으로 크레딧이 떴습니다");
 
   console.log("\n글꼴");
-  for (const f of fonts) say(f.loaded ? "✓" : !f.declared || f.error ? "✕" : "-", `${f.family}: ${f.loaded ? "불러옴" : !f.declared ? "선언 없음 — <head> 의 hk_fonts.css 링크 확인" : f.error ? "실패 — CDN CORS 허용 목록(localhost:3000) 문제일 수 있습니다. 프론트개발팀 확인" : "첫 화면에서 쓰지 않음"}`);
+  for (const f of fonts.filter((f) => f.isOriginal)) say(f.loaded ? "✓" : f.error ? "!" : "-", `원본 글꼴 ${f.family}: ${f.loaded ? "불러옴" : f.error ? "실패 — 원본에서는 나오는지 보고, 나오면 주소나 파일을 고치세요" : "첫 화면에서 쓰지 않음"}`);
+  for (const f of fonts.filter((f) => !f.isOriginal)) say(f.loaded ? "✓" : !f.declared || f.error ? "✕" : "-", `${f.family}: ${f.loaded ? "불러옴" : !f.declared ? "선언 없음 — <head> 의 hk_fonts.css 링크 확인" : f.error ? "실패 — CDN CORS 허용 목록(localhost:3000) 문제일 수 있습니다. 프론트개발팀 확인" : "첫 화면에서 쓰지 않음"}`);
   if (report.failedRequests.some((r) => r.url.includes(FONT_CDN_HOST))) say("!", `${FONT_CDN_HOST} 요청 실패 — 코드가 아니라 CDN 허용 목록 문제입니다`);
 
   const missing = [...new Set(report.failedRequests.filter(isLocal).map((r) => decodeURIComponent(r.url)))];
