@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>우리 동네 나무 지도</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+body{margin:0;background:#f7f7f2;color:#222;font-family:'Nanum Gothic',sans-serif}
+h1{padding:40px 20px 0;text-align:center}.lead{text-align:center}
+#map{height:70vh;margin:24px}
+#chart{max-width:640px;margin:40px auto;padding:0 20px}
+.row{display:flex;gap:8px;align-items:center;margin:8px 0}.row i{display:block;height:20px;background:#40916c}
+</style></head>
+<body>
+<h1>우리 동네 나무 지도</h1><p class="lead">가상의 동네에 심긴 나무를 지도와 막대로 살펴봅니다.</p>
+<div id="map"></div>
+<div id="chart"><h2>나무 종류</h2></div>
+<p class="lead" id="sheet">방문 기록을 불러오는 중입니다.</p>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map=L.map("map",{scrollWheelZoom:false}).setView([37.5665,126.978],13);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap contributors"}).addTo(map);
+L.circleMarker([37.5665,126.978],{radius:12}).addTo(map).bindPopup("첫 번째 나무");
+const DATA=[["은행나무",42],["느티나무",31],["벚나무",27]];
+document.getElementById("chart").insertAdjacentHTML("beforeend",DATA.map(([n,v])=>`<div class="row"><span>${n}</span><i style="width:${v*5}px"></i><b>${v}</b></div>`).join(""));
+fetch("https://docs.google.com/spreadsheets/d/e/EXAMPLE_ONLY/pub?output=csv").then(r=>r.ok?r.text():Promise.reject()).then(t=>{document.getElementById("sheet").textContent=t}).catch(()=>{document.getElementById("sheet").textContent="방문 기록을 아직 불러올 수 없습니다."});
+</script>
+</body></html>

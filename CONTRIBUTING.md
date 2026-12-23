@@ -20,6 +20,12 @@
 
 `hankookilbo-slides`가 두 번째 경우입니다. 만들기·변환·점검 세 스킬이 같은 템플릿과 색상 규격을 쓰기 때문에 한 플러그인에 묶여 있습니다.
 
+두 플러그인이 같은 파일을 써야 한다면 **각자 하나씩** 넣습니다. 설치할 때 플러그인 폴더만 복사되므로 옆 플러그인의 파일은 읽을 수 없고, symlink는 Windows에서 깨집니다. `hankookilbo-interactives`와 `hankookilbo-interactives-polish`가 이 경우입니다. 공용 파일은 `hankookilbo-interactives` 쪽을 고친 뒤 아래를 돌려 맞춥니다. 어긋나면 `node --test tests/interactives-polish/*.test.js`가 실패합니다.
+
+```bash
+node scripts/sync-interactives.mjs
+```
+
 > 판단이 애매하면 **분리**를 택하세요. 나중에 합치는 것보다 쪼개는 게 어렵습니다. 이미 배포된 플러그인을 쪼개면 사용자가 다시 설치해야 합니다.
 
 ## 새 플러그인 만들기

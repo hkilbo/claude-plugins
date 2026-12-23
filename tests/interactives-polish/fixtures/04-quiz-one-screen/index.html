@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>나의 산책 유형은?</title>
+<style>
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:#1b4332;color:#fff;font-family:system-ui}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;box-sizing:border-box;text-align:center}
+.screen.active{display:flex}
+button{padding:14px 24px;border:1px solid #fff;background:transparent;color:#fff;border-radius:12px;font-size:16px;width:min(360px,90%)}
+</style></head>
+<body>
+<div class="screen active" id="start"><h1>나의 산책 유형은?</h1><p>두 가지 질문에 답해 보세요.</p><button data-go="q1">시작하기</button></div>
+<div class="screen" id="q1"><h2>산책은 언제가 좋나요?</h2><button data-go="q2" data-score="1">해 뜰 무렵</button><button data-go="q2" data-score="0">해 진 뒤</button></div>
+<div class="screen" id="q2"><h2>길에서 무엇을 먼저 보나요?</h2><button data-go="end" data-score="1">하늘</button><button data-go="end" data-score="0">발밑</button></div>
+<div class="screen" id="end"><h2 id="result"></h2><p id="desc"></p><button data-go="start">다시 하기</button></div>
+<script>
+const TYPES=[["고요한 밤 산책자","조용한 골목을 천천히 걷는 편입니다."],["느긋한 관찰자","작은 변화를 잘 알아차립니다."],["새벽 하늘 수집가","하루를 가장 먼저 여는 사람입니다."]];
+let score=0;
+document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(!b)return;
+  if(b.dataset.go==="start")score=0;score+=Number(b.dataset.score||0);
+  document.querySelector(".active").classList.remove("active");const s=document.getElementById(b.dataset.go);s.classList.add("active");
+  if(s.id==="end"){document.getElementById("result").textContent=TYPES[score][0];document.getElementById("desc").textContent=TYPES[score][1]}});
+</script>
+</body></html>

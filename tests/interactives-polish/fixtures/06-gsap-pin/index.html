@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>구름고개를 넘다</title>
+<style>
+body{margin:0;background:#101820;color:#fff;font-family:'Noto Sans KR',sans-serif}
+.intro,.outro{height:100vh;display:grid;place-items:center;text-align:center}
+.scene{height:100vh;position:relative;overflow:hidden}
+.scene img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.walker{position:absolute;bottom:80px;left:0;width:64px;height:64px;border-radius:50%;background:#ffd166}
+.line{position:absolute;top:120px;width:100%;text-align:center;font-size:28px;opacity:0}
+.text{max-width:640px;margin:0 auto;padding:160px 20px}
+</style></head>
+<body>
+<section class="intro"><div><h1>구름고개를 넘다</h1><p>가상의 고갯길을 함께 걸어 보세요.</p></div></section>
+<section class="scene"><img src="img/scene.jpg" alt="고갯길 그림"><p class="line l1">첫 굽이, 숨을 고른다.</p><p class="line l2">마지막 굽이, 마을이 보인다.</p><div class="walker"></div></section>
+<section class="text"><h2>고개 너머</h2><p>고개를 넘으면 작은 마을이 나온다. 사람들은 오래된 길을 아직 쓰고 있다.</p><img src="img/a1.jpg" alt="마을 그림" width="600"></section>
+<section class="outro"><p>길은 여기서 끝나지 않는다.</p></section>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js"></script>
+<script>
+gsap.registerPlugin(ScrollTrigger);
+gsap.timeline({scrollTrigger:{trigger:".scene",start:"top top",end:"+=2000",pin:true,scrub:true}})
+  .to(".walker",{x:()=>innerWidth-64,ease:"none",duration:2},0).to(".l1",{opacity:1,duration:.4},.2).to(".l1",{opacity:0,duration:.4},.9).to(".l2",{opacity:1,duration:.4},1.4);
+</script>
+</body></html>

@@ -9,7 +9,8 @@
 | 플러그인 | 버전 | 설명 |
 |---|---|---|
 | [`hankookilbo-slides`](plugins/hankookilbo-slides) | 0.3.1 | 한국일보 공식 슬라이드 서식으로 보고 자료를 만들고, 기존 문서를 공식 서식으로 바꾸고, 서식 준수 여부를 점검합니다. 템플릿과 로고가 함께 들어 있습니다. |
-| [`hankookilbo-interactives`](plugins/hankookilbo-interactives) | 0.5.0 | 한국일보 인터랙티브 기사 페이지를 공식 템플릿(설치·빌드 없는 `index.html` 한 파일)으로 만듭니다. 기획 인터뷰부터 `localhost:3000`에서 보며 고치기, 자체 점검, 풀어서 그대로 올리는 zip 만들기까지 진행하고, 캐러셀·스크롤·지도에 쓸 라이브러리를 규칙대로 고릅니다. 외주 제작사와 공용. |
+| [`hankookilbo-interactives`](plugins/hankookilbo-interactives) | 2.0.0 | 한국일보 인터랙티브 기사 페이지를 원고·사진으로 새로 만듭니다. 공식 템플릿(설치·빌드 없는 `index.html` 한 파일)으로 기획부터 제작, `localhost:3000`에서 보며 고치기, 자체 점검, 그대로 올리는 zip 만들기까지 Node.js와 설치된 Chrome·Edge만 씁니다. 외주 제작사와 공용. |
+| [`hankookilbo-interactives-polish`](plugins/hankookilbo-interactives-polish) | 2.0.0 | 다른 AI나 도구로 이미 만든 웹페이지를 한국일보 인터랙티브 규약에 맞게 고칩니다. 질문 다섯 가지에 답하면 헤더·바이라인·공유 이미지를 붙이고, 원본과 대조하고, 홈페이지에 올릴 zip까지 만듭니다. 개발 지식이 없어도 됩니다. |
 
 ## 설치
 
@@ -100,7 +101,8 @@ claude-plugins/
 │           ├── hankookilbo-slides-check/
 │           └── hankookilbo-slides-convert/
 ├── scripts/
-│   └── new-plugin.sh             # 새 플러그인 스캐폴딩
+│   ├── new-plugin.sh             # 새 플러그인 스캐폴딩
+│   └── sync-interactives.mjs     # 인터랙티브 두 플러그인의 공용 파일 맞추기
 ├── CONTRIBUTING.md               # 플러그인·스킬 추가 방법
 ├── LICENSE                       # MIT (코드·문서)
 └── NOTICE                        # 브랜드 자산 이용 조건
