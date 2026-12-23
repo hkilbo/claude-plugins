@@ -26,6 +26,12 @@ Claude Code 세션에서 마켓플레이스를 먼저 등록합니다.
 /plugin install hankookilbo-slides@hankookilbo
 ```
 
+설치할 때 `not found in marketplace`가 나오면, 예전에 등록해 둔 플러그인 목록이 옛것입니다. 아래 한 줄로 목록을 새로 받은 뒤 다시 설치하세요.
+
+```bash
+/plugin marketplace update hankookilbo
+```
+
 설치 후 **새 세션부터** 스킬이 인식됩니다. 터미널에서 바로 설치하려면:
 
 ```bash

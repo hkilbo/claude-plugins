@@ -16,6 +16,12 @@ Claude Code에서 두 줄을 차례로 입력합니다.
 
 바로 쓸 수 있습니다. 스킬을 찾지 못한다고 하면 새 세션을 열어 주세요.
 
+둘째 줄에서 `not found in marketplace`가 나오면, 예전에 등록해 둔 플러그인 목록이 옛것입니다. 아래 한 줄을 입력한 뒤 둘째 줄을 다시 입력하세요.
+
+```bash
+/plugin marketplace update hankookilbo
+```
+
 ## 필요한 것
 
 - **Git** — Mac에는 대개 있습니다. Windows에서 설치 첫 줄에 `git`을 찾을 수 없다고 나오면 [Git for Windows](https://git-scm.com/downloads/win)를 설치하고 새 창에서 다시 입력하세요.
